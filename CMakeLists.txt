@@ -23,6 +23,13 @@ target_include_directories(tonnetz_core PUBLIC src)
 target_compile_features(tonnetz_core PUBLIC cxx_std_17)
 target_link_libraries(tonnetz_core PUBLIC juce::juce_core)
 
+juce_add_binary_data(TonnetzUIFonts
+    SOURCES
+        assets/fonts/ChakraPetch-Regular.ttf
+        assets/fonts/ChakraPetch-Medium.ttf
+        assets/fonts/ChakraPetch-SemiBold.ttf
+        assets/fonts/ChakraPetch-Bold.ttf)
+
 juce_add_plugin(TonnetzPlugin
     PRODUCT_NAME "Tonnetz Companion"
     COMPANY_NAME "kapbi"
@@ -49,6 +56,7 @@ target_compile_definitions(TonnetzPlugin PRIVATE
 
 target_link_libraries(TonnetzPlugin PRIVATE
     tonnetz_core
+    TonnetzUIFonts
     juce::juce_audio_utils
     juce::juce_recommended_config_flags
     juce::juce_recommended_lto_flags
@@ -76,6 +84,7 @@ target_compile_definitions(TonnetzTests PRIVATE
 
 target_link_libraries(TonnetzTests PRIVATE
     tonnetz_core
+    TonnetzUIFonts
     juce::juce_audio_processors
     juce::juce_gui_basics
     juce::juce_recommended_config_flags

@@ -3,20 +3,11 @@
 #include <algorithm>
 #include <cmath>
 
+#include "UiTheme.h"
+
 namespace
 {
 const char* const noteNames[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
-
-const juce::Colour edgeColour { 0xff444444 };
-const juce::Colour majorFill { 0x33e08833 };   // down-triangle: orange
-const juce::Colour minorFill { 0x333f6fd8 };   // up-triangle: blue
-const juce::Colour currentMajorFill { 0x88ffcc66 };
-const juce::Colour currentMinorFill { 0x8888ccff };
-const juce::Colour currentMajorStroke { 0xffffcc66 };
-const juce::Colour currentMinorStroke { 0xff88ccff };
-const juce::Colour neighbourStroke { 0xb3ffffff };
-const juce::Colour nodeFill { 0xff2a2a2a };
-const juce::Colour nodeOutline { 0xff888888 };
 
 char relationLetter (tonnetz::Relation relation)
 {
@@ -151,8 +142,12 @@ void TonnetzGrid::paint (juce::Graphics& g)
                || triangle == neighborTriangles[2];
     };
 
-    const float labelWidth = static_cast<float> (40.0 * zoom);
-    const float labelHeight = static_cast<float> (16.0 * zoom);
+    const float s = static_cast<float> (zoom);
+    const float labelWidth = 40.0f * s;
+    const float labelHeight = 16.0f * s;
+    const auto chordFont = tonnetz::theme::fontFor (tonnetz::theme::Weight::Medium, 9.5f * s);
+    const auto nodeFont = tonnetz::theme::fontFor (tonnetz::theme::Weight::SemiBold, 10.5f * s);
+    const auto relationFont = tonnetz::theme::fontFor (tonnetz::theme::Weight::Bold, 11.0f * s);
 
     for (int v = v0; v <= v1; ++v)
     {
@@ -162,36 +157,53 @@ void TonnetzGrid::paint (juce::Graphics& g)
             {
                 const tonnetz::Triangle triangle { u, v, mode };
                 const auto path = trianglePath (triangle);
+                const bool isMajor = mode == tonnetz::Mode::Major;
+                const bool isHovered = hovered.has_value() && triangle == *hovered;
 
-                g.setColour (mode == tonnetz::Mode::Major ? majorFill : minorFill);
+                auto fill = isMajor ? tonnetz::theme::majorFill : tonnetz::theme::minorFill;
+
+                if (isHovered)
+                    fill = isMajor ? tonnetz::theme::hoverMajorFill : tonnetz::theme::hoverMinorFill;
+
+                g.setColour (fill);
                 g.fillPath (path);
 
-                g.setColour (edgeColour);
-                g.strokePath (path, juce::PathStrokeType (1.0f));
+                g.setColour (isMajor ? tonnetz::theme::majorStroke : tonnetz::theme::minorStroke);
+                g.strokePath (path, juce::PathStrokeType (std::max (1.0f, s)));
 
                 // The lattice is periodic: highlight every occurrence of the
                 // current triad, not just the canonical cell.
                 if (hasCurrent && mode == currentMode
                     && tonnetz::triangleRoot (triangle) == currentRoot)
                 {
-                    const bool isMajor = mode == tonnetz::Mode::Major;
-                    g.setColour (isMajor ? currentMajorFill : currentMinorFill);
+                    g.setColour (isMajor ? tonnetz::theme::curMajorFill : tonnetz::theme::curMinorFill);
                     g.fillPath (path);
-                    g.setColour (isMajor ? currentMajorStroke : currentMinorStroke);
-                    g.strokePath (path, juce::PathStrokeType (2.0f));
+
+                    // Cheap drop-shadow: layered translucent strokes.
+                    const auto glow = isMajor ? tonnetz::theme::curMajorStroke
+                                              : tonnetz::theme::curMinorStroke;
+                    g.setColour (glow.withAlpha (0.08f));
+                    g.strokePath (path, juce::PathStrokeType (8.0f * s));
+                    g.setColour (glow.withAlpha (0.12f));
+                    g.strokePath (path, juce::PathStrokeType (5.0f * s));
+                    g.setColour (glow);
+                    g.strokePath (path, juce::PathStrokeType (2.2f * s));
                 }
 
                 // P/L/R letters have priority on the canonical neighbour cells.
                 if (zoom >= 0.55 && ! isNeighbour (triangle))
                 {
                     const auto centre = path.getBounds().getCentre();
-                    g.setColour (juce::Colours::white.withAlpha (0.8f));
-                    g.setFont (juce::Font (juce::FontOptions (static_cast<float> (11.0 * zoom))));
-                    g.drawText (chordLabel (triangle),
-                                juce::Rectangle<float> (centre.x - labelWidth * 0.5f,
-                                                        centre.y - labelHeight * 0.5f,
-                                                        labelWidth, labelHeight),
-                                juce::Justification::centred);
+                    tonnetz::theme::drawTracked (
+                        g,
+                        chordLabel (triangle),
+                        chordFont,
+                        tonnetz::theme::muted,
+                        0.8f * s,
+                        juce::Rectangle<float> (centre.x - labelWidth * 0.5f,
+                                                centre.y - labelHeight * 0.5f,
+                                                labelWidth, labelHeight),
+                        juce::Justification::centred);
                 }
             }
         }
@@ -202,25 +214,29 @@ void TonnetzGrid::paint (juce::Graphics& g)
         for (const auto& neighbour : neighborTriangles)
         {
             const auto path = trianglePath (neighbour);
-            g.setColour (neighbourStroke);
-            g.strokePath (path, juce::PathStrokeType (2.0f));
+            g.setColour (tonnetz::theme::neighborStroke.withAlpha (0.75f));
+            g.strokePath (path, juce::PathStrokeType (1.8f * s));
 
             if (const auto rel = tonnetz::relation (canonical, neighbour))
             {
                 const auto centre = path.getBounds().getCentre();
-                g.setColour (juce::Colours::white);
-                g.setFont (juce::Font (juce::FontOptions (14.0f)));
-                g.drawText (juce::String::charToString (relationLetter (*rel)),
-                            juce::Rectangle<float> (centre.x - 8.0f, centre.y - 8.0f, 16.0f, 16.0f),
-                            juce::Justification::centred);
+                tonnetz::theme::drawTrackedWithHalo (
+                    g,
+                    juce::String::charToString (relationLetter (*rel)),
+                    relationFont,
+                    tonnetz::theme::accent,
+                    tonnetz::theme::bg,
+                    0.0f,
+                    juce::Rectangle<float> (centre.x - 10.0f * s, centre.y - 10.0f * s,
+                                            20.0f * s, 20.0f * s));
             }
         }
     }
 
     if (selected.has_value())
     {
-        g.setColour (juce::Colours::white);
-        g.strokePath (trianglePath (*selected), juce::PathStrokeType (2.0f));
+        g.setColour (tonnetz::theme::selectedStroke);
+        g.strokePath (trianglePath (*selected), juce::PathStrokeType (2.4f * s));
     }
 
     for (int v = v0 - 1; v <= v1 + 1; ++v)
@@ -228,21 +244,25 @@ void TonnetzGrid::paint (juce::Graphics& g)
         for (int u = u0 - 1; u <= u1 + 1; ++u)
         {
             const auto node = toPixel (u, v);
-            const float radius = static_cast<float> (12.0 * zoom);
+            const float radius = 11.0f * s;
 
-            g.setColour (nodeFill);
+            g.setColour (tonnetz::theme::nodeFill);
             g.fillEllipse (node.x - radius, node.y - radius, radius * 2.0f, radius * 2.0f);
-            g.setColour (nodeOutline);
-            g.drawEllipse (node.x - radius, node.y - radius, radius * 2.0f, radius * 2.0f, 1.0f);
+            g.setColour (tonnetz::theme::nodeStroke);
+            g.drawEllipse (node.x - radius, node.y - radius, radius * 2.0f, radius * 2.0f,
+                           std::max (1.0f, s));
 
             if (zoom >= 0.55)
             {
-                g.setColour (juce::Colours::white);
-                g.setFont (juce::Font (juce::FontOptions (static_cast<float> (12.0 * zoom))));
-                g.drawText (noteNames[tonnetz::pitchClass (u, v)],
-                            juce::Rectangle<float> (node.x - radius, node.y - radius,
-                                                    radius * 2.0f, radius * 2.0f),
-                            juce::Justification::centred);
+                tonnetz::theme::drawTracked (
+                    g,
+                    noteNames[tonnetz::pitchClass (u, v)],
+                    nodeFont,
+                    tonnetz::theme::nodeText,
+                    0.5f * s,
+                    juce::Rectangle<float> (node.x - radius, node.y - radius,
+                                            radius * 2.0f, radius * 2.0f),
+                    juce::Justification::centred);
             }
         }
     }
@@ -347,6 +367,26 @@ void TonnetzGrid::mouseUp (const juce::MouseEvent& event)
         select (triangleAtPixel (event.position));
 
     panning = false;
+}
+
+void TonnetzGrid::mouseMove (const juce::MouseEvent& event)
+{
+    const auto triangle = triangleAtPixel (event.position);
+
+    if (! hovered.has_value() || ! (*hovered == triangle))
+    {
+        hovered = triangle;
+        repaint();
+    }
+}
+
+void TonnetzGrid::mouseExit (const juce::MouseEvent&)
+{
+    if (hovered.has_value())
+    {
+        hovered = std::nullopt;
+        repaint();
+    }
 }
 
 void TonnetzGrid::mouseWheelMove (const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel)

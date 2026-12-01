@@ -3,11 +3,48 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <vector>
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "PluginProcessor.h"
 #include "TonnetzGrid.h"
+
+class TonnetzLookAndFeel : public juce::LookAndFeel_V4
+{
+public:
+    TonnetzLookAndFeel();
+
+    void drawComboBox (juce::Graphics&, int width, int height, bool isButtonDown,
+                       int buttonX, int buttonY, int buttonW, int buttonH,
+                       juce::ComboBox&) override;
+    void positionComboBoxText (juce::ComboBox&, juce::Label&) override;
+    juce::Font getComboBoxFont (juce::ComboBox&) override;
+    juce::Font getPopupMenuFont() override;
+
+    void drawButtonBackground (juce::Graphics&, juce::Button&, const juce::Colour&,
+                               bool shouldDrawButtonAsHighlighted,
+                               bool shouldDrawButtonAsDown) override;
+    void drawButtonText (juce::Graphics&, juce::TextButton&,
+                         bool shouldDrawButtonAsHighlighted,
+                         bool shouldDrawButtonAsDown) override;
+};
+
+class HoverComboBox : public juce::ComboBox
+{
+public:
+    void mouseEnter (const juce::MouseEvent& event) override
+    {
+        juce::ComboBox::mouseEnter (event);
+        repaint();
+    }
+
+    void mouseExit (const juce::MouseEvent& event) override
+    {
+        juce::ComboBox::mouseExit (event);
+        repaint();
+    }
+};
 
 class ExportDragHandle : public juce::Component
 {
@@ -23,6 +60,8 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
+    void mouseEnter (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override;
 
 private:
     bool available = false;
@@ -45,6 +84,16 @@ public:
                                                bool& canMoveFiles) override;
 
 private:
+    struct GroupLayout
+    {
+        juce::Rectangle<int> label;
+        juce::Rectangle<int> control;
+        int dividerX = 0;
+        int dividerTop = 0;
+        int dividerBottom = 0;
+        bool showDivider = false;
+    };
+
     void timerCallback() override;
 
     std::optional<tonnetz::Triangle> exportTarget() const;
@@ -55,19 +104,25 @@ private:
     void saveChord();
     int lengthChoiceIndex() const;
     double chordLengthBeats() const;
+    void paintStatus (juce::Graphics&, juce::Rectangle<int> area) const;
 
     TonnetzAudioProcessor& processorRef;
 
+    TonnetzLookAndFeel lookAndFeel;
     TonnetzGrid grid;
-    juce::Label selectedLabel;
-    juce::Label currentLabel;
 
-    juce::ComboBox lengthCombo;
+    juce::String selectedText { "none" };
+    juce::String currentText;
+
+    HoverComboBox lengthCombo;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> lengthAttachment;
-    juce::ComboBox soundCombo;
+    HoverComboBox soundCombo;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> soundAttachment;
     ExportDragHandle dragHandle;
-    juce::TextButton saveButton { "Save .mid..." };
+    juce::TextButton saveButton;
+
+    std::vector<GroupLayout> groupLayouts;
+    juce::Rectangle<int> statusArea;
 
     std::unique_ptr<juce::FileChooser> fileChooser;
 

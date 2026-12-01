@@ -19,6 +19,8 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
 
     std::function<void (const tonnetz::Triangle&)> onSelectionChanged;
@@ -44,6 +46,7 @@ private:
 
     std::optional<tonnetz::Triangle> current;
     std::optional<tonnetz::Triangle> selected;
+    std::optional<tonnetz::Triangle> hovered;
 
     juce::Point<float> mouseDownPos;
     juce::Point<float> offsetAtMouseDown;
