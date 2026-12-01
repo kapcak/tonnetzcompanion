@@ -74,9 +74,9 @@ void TonnetzGrid::paint (juce::Graphics& g)
         return juce::Point<float> (local.x + offset.x, local.y + offset.y);
     };
 
-    auto trianglePath = [&toPixel] (const tonnetz::Triangle& t)
+    auto trianglePoints = [&toPixel] (const tonnetz::Triangle& t)
     {
-        juce::Point<float> points[3];
+        std::array<juce::Point<float>, 3> points;
 
         if (t.mode == tonnetz::Mode::Minor)
         {
@@ -93,12 +93,26 @@ void TonnetzGrid::paint (juce::Graphics& g)
             points[2] = toPixel (t.u + 1, t.v + 1);
         }
 
+        return points;
+    };
+
+    auto trianglePath = [&trianglePoints] (const tonnetz::Triangle& t)
+    {
+        const auto points = trianglePoints (t);
+
         juce::Path path;
         path.startNewSubPath (points[0]);
         path.lineTo (points[1]);
         path.lineTo (points[2]);
         path.closeSubPath();
         return path;
+    };
+
+    auto triangleCentroid = [&trianglePoints] (const tonnetz::Triangle& t)
+    {
+        const auto p = trianglePoints (t);
+        return juce::Point<float> ((p[0].x + p[1].x + p[2].x) / 3.0f,
+                                   (p[0].y + p[1].y + p[2].y) / 3.0f);
     };
 
     double minU = 1.0e9, maxU = -1.0e9, minV = 1.0e9, maxV = -1.0e9;
@@ -193,7 +207,7 @@ void TonnetzGrid::paint (juce::Graphics& g)
                 // P/L/R letters have priority on the canonical neighbour cells.
                 if (zoom >= 0.55 && ! isNeighbour (triangle))
                 {
-                    const auto centre = path.getBounds().getCentre();
+                    const auto centre = triangleCentroid (triangle);
                     tonnetz::theme::drawTracked (
                         g,
                         chordLabel (triangle),
@@ -219,7 +233,7 @@ void TonnetzGrid::paint (juce::Graphics& g)
 
             if (const auto rel = tonnetz::relation (canonical, neighbour))
             {
-                const auto centre = path.getBounds().getCentre();
+                const auto centre = triangleCentroid (neighbour);
                 tonnetz::theme::drawTrackedWithHalo (
                     g,
                     juce::String::charToString (relationLetter (*rel)),
