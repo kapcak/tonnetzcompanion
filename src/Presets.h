@@ -25,57 +25,57 @@ inline const std::vector<Preset>& presets()
 {
     static const std::vector<Preset> table {
         // 1: C G Am F
-        { "Pop \xc2\xb7 I\xe2\x80\x93V\xe2\x80\x93vi\xe2\x80\x93IV (Axis)",
+        { "Pop - I-V-vi-IV (Axis)",
           { { 0, Mode::Major }, { 7, Mode::Major }, { 9, Mode::Minor }, { 5, Mode::Major } } },
         // 2: Am F C G
-        { "Pop \xc2\xb7 vi\xe2\x80\x93IV\xe2\x80\x93I\xe2\x80\x93V (Sensitive)",
+        { "Pop - vi-IV-I-V (Sensitive)",
           { { 9, Mode::Minor }, { 5, Mode::Major }, { 0, Mode::Major }, { 7, Mode::Major } } },
         // 3: C Am F G
-        { "Pop \xc2\xb7 I\xe2\x80\x93vi\xe2\x80\x93IV\xe2\x80\x93V (50s Doo-wop)",
+        { "Pop - I-vi-IV-V (50s Doo-wop)",
           { { 0, Mode::Major }, { 9, Mode::Minor }, { 5, Mode::Major }, { 7, Mode::Major } } },
         // 4: C F G
-        { "Pop \xc2\xb7 I\xe2\x80\x93IV\xe2\x80\x93V (Three-chord)",
+        { "Pop - I-IV-V (Three-chord)",
           { { 0, Mode::Major }, { 5, Mode::Major }, { 7, Mode::Major } } },
         // 5: C G Am Em F C F G
-        { "Baroque \xc2\xb7 Canon (Pachelbel)",
+        { "Baroque - Canon (Pachelbel)",
           { { 0, Mode::Major }, { 7, Mode::Major }, { 9, Mode::Minor }, { 4, Mode::Minor },
             { 5, Mode::Major }, { 0, Mode::Major }, { 5, Mode::Major }, { 7, Mode::Major } } },
         // 6: Dm G C
-        { "Jazz \xc2\xb7 ii\xe2\x80\x93V\xe2\x80\x93I",
+        { "Jazz - ii-V-I",
           { { 2, Mode::Minor }, { 7, Mode::Major }, { 0, Mode::Major } } },
         // 7: C Bb F C
-        { "Rock \xc2\xb7 I\xe2\x80\x93" "bVII\xe2\x80\x93IV\xe2\x80\x93I (Mixolydian)",
+        { "Rock - I-" "bVII-IV-I (Mixolydian)",
           { { 0, Mode::Major }, { 10, Mode::Major }, { 5, Mode::Major }, { 0, Mode::Major } } },
         // 8: Am G F E (root = minor tonic)
-        { "Rock \xc2\xb7 i\xe2\x80\x93VII\xe2\x80\x93VI\xe2\x80\x93V (Andalusian)",
+        { "Rock - i-VII-VI-V (Andalusian)",
           { { 0, Mode::Minor }, { 10, Mode::Major }, { 8, Mode::Major }, { 7, Mode::Major } } },
         // 9: Am F C G (root = minor tonic)
-        { "Minor pop \xc2\xb7 i\xe2\x80\x93VI\xe2\x80\x93III\xe2\x80\x93VII",
+        { "Minor pop - i-VI-III-VII",
           { { 0, Mode::Minor }, { 8, Mode::Major }, { 3, Mode::Major }, { 10, Mode::Major } } },
         // 10: F G Em Am
-        { "J-pop \xc2\xb7 IV\xe2\x80\x93V\xe2\x80\x93iii\xe2\x80\x93vi (Royal Road)",
+        { "J-pop - IV-V-iii-vi (Royal Road)",
           { { 5, Mode::Major }, { 7, Mode::Major }, { 4, Mode::Minor }, { 9, Mode::Minor } } },
         // 11: Am F G C
-        { "J-pop \xc2\xb7 vi\xe2\x80\x93IV\xe2\x80\x93V\xe2\x80\x93I (Komuro)",
+        { "J-pop - vi-IV-V-I (Komuro)",
           { { 9, Mode::Minor }, { 5, Mode::Major }, { 7, Mode::Major }, { 0, Mode::Major } } },
         // 12: F E Am
-        { "J-pop \xc2\xb7 IV\xe2\x80\x93III7\xe2\x80\x93vi (Marusa)",
+        { "J-pop - IV-III7-vi (Marusa)",
           { { 5, Mode::Major }, { 4, Mode::Major }, { 9, Mode::Minor } } },
         // 13: F Em Am Dm G
-        { "J-pop \xc2\xb7 IV\xe2\x80\x93iii\xe2\x80\x93vi\xe2\x80\x93ii\xe2\x80\x93V (Evangelion)",
+        { "J-pop - IV-iii-vi-ii-V (Evangelion)",
           { { 5, Mode::Major }, { 4, Mode::Minor }, { 9, Mode::Minor }, { 2, Mode::Minor },
             { 7, Mode::Major } } },
         // 14: Ab Bb C
-        { "Game \xc2\xb7 bVI\xe2\x80\x93" "bVII\xe2\x80\x93I (Mario)",
+        { "Game - bVI-" "bVII-I (Mario)",
           { { 8, Mode::Major }, { 10, Mode::Major }, { 0, Mode::Major } } },
         // 15: C Bb Ab G
-        { "Game \xc2\xb7 I\xe2\x80\x93" "bVII\xe2\x80\x93" "bVI\xe2\x80\x93V (Zelda)",
+        { "Game - I-" "bVII-" "bVI-V (Zelda)",
           { { 0, Mode::Major }, { 10, Mode::Major }, { 8, Mode::Major }, { 7, Mode::Major } } },
         // 16: Bb C Dm (root = minor tonic)
-        { "Film \xc2\xb7 VI\xe2\x80\x93VII\xe2\x80\x93i (Epic rise)",
+        { "Film - VI-VII-i (Epic rise)",
           { { 8, Mode::Major }, { 10, Mode::Major }, { 0, Mode::Minor } } },
         // 17: F G Am (root = minor tonic)
-        { "Film \xc2\xb7 IV\xe2\x80\x93V\xe2\x80\x93vi (Interstellar)",
+        { "Film - IV-V-vi (Interstellar)",
           { { 5, Mode::Major }, { 7, Mode::Major }, { 9, Mode::Minor } } }
     };
 

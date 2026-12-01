@@ -224,7 +224,7 @@ juce::Rectangle<float> HistoryField::pillBounds() const
 
     const auto view = valuesView();
     const auto font = tonnetz::theme::fontFor (tonnetz::theme::Weight::Medium, 9.5f);
-    const auto text = juce::String::fromUTF8 ("\xe2\x86\x93 ") + juce::String (newCount)
+    const auto text = juce::String::fromUTF8 (">> ") + juce::String (newCount)
                       + " new";
     const auto width = tonnetz::theme::trackedWidth (text, font, 0.3f) + 20.0f;
     const auto height = 18.0f;
@@ -314,7 +314,7 @@ void HistoryField::paint (juce::Graphics& g)
     {
         const auto pill = pillBounds();
         const auto pillFont = tonnetz::theme::fontFor (tonnetz::theme::Weight::SemiBold, 9.5f);
-        const auto text = juce::String::fromUTF8 ("\xe2\x86\x93 ") + juce::String (newCount)
+        const auto text = juce::String::fromUTF8 (">> ") + juce::String (newCount)
                           + " new";
 
         g.setColour (tonnetz::theme::accent.withAlpha (0.18f));
@@ -478,7 +478,7 @@ void ExportDragHandle::paint (juce::Graphics& g)
     const auto mainColour = ! available ? tonnetz::theme::faint
                                         : (hot ? tonnetz::theme::text : tonnetz::theme::muted);
 
-    tonnetz::theme::drawTracked (g, juce::String::fromUTF8 ("\xe2\xa4\xb3 DRAG"),
+    tonnetz::theme::drawTracked (g, juce::String::fromUTF8 ("-> DRAG"),
                                  tonnetz::theme::fontFor (tonnetz::theme::Weight::SemiBold, 9.0f),
                                  microColour, tonnetz::theme::trackingMicro, microArea,
                                  juce::Justification::centred);
@@ -566,7 +566,7 @@ TonnetzAudioProcessorEditor::TonnetzAudioProcessorEditor (TonnetzAudioProcessor&
     soundCombo.setColour (juce::ComboBox::arrowColourId, tonnetz::theme::muted);
     addAndMakeVisible (soundCombo);
 
-    presetCombo.addItem (juce::String::fromUTF8 ("\xe2\x80\x94 preset \xe2\x80\x94"), 1);
+    presetCombo.addItem (juce::String::fromUTF8 ("-- preset --"), 1);
     for (std::size_t i = 0; i < tonnetz::presets().size(); ++i)
         presetCombo.addItem (tonnetz::presets()[i].label, static_cast<int> (i) + 2);
     presetCombo.setSelectedId (1, juce::dontSendNotification);
@@ -595,7 +595,7 @@ TonnetzAudioProcessorEditor::TonnetzAudioProcessorEditor (TonnetzAudioProcessor&
     rootCombo.setColour (juce::ComboBox::arrowColourId, tonnetz::theme::muted);
     addAndMakeVisible (rootCombo);
 
-    transportButton.setButtonText (juce::String::fromUTF8 ("\xe2\x96\xb6 play"));
+    transportButton.setButtonText (juce::String::fromUTF8 ("|> play"));
     transportButton.onClick = [this]
     {
         if (playing)
@@ -627,14 +627,14 @@ TonnetzAudioProcessorEditor::TonnetzAudioProcessorEditor (TonnetzAudioProcessor&
     dragHandle.makeDragImage = [this] { return makeDragImage(); };
     addAndMakeVisible (dragHandle);
 
-    saveButton.setButtonText (juce::String::fromUTF8 ("SAVE\n.mid\xe2\x80\xa6"));
+    saveButton.setButtonText (juce::String::fromUTF8 ("SAVE\n.mid..."));
     saveButton.onClick = [this] { saveChord(); };
     addAndMakeVisible (saveButton);
 
     addAndMakeVisible (chordsField);
     addAndMakeVisible (transformsField);
 
-    undoButton.setButtonText (juce::String::fromUTF8 ("\xe2\x9f\xb2 UNDO"));
+    undoButton.setButtonText (juce::String::fromUTF8 ("UNDO"));
     undoButton.onClick = [this]
     {
         stopTransport();
@@ -643,7 +643,7 @@ TonnetzAudioProcessorEditor::TonnetzAudioProcessorEditor (TonnetzAudioProcessor&
     };
     addAndMakeVisible (undoButton);
 
-    resetButton.setButtonText (juce::String::fromUTF8 ("\xe2\x9c\x95 RESET"));
+    resetButton.setButtonText (juce::String::fromUTF8 ("RESET"));
     resetButton.onClick = [this]
     {
         stopTransport();
@@ -881,7 +881,7 @@ void TonnetzAudioProcessorEditor::paintStatus (juce::Graphics& g, juce::Rectangl
                                  tonnetz::theme::trackingMicro,
                                  microRect.withX (secondX), juce::Justification::centredLeft);
 
-    const auto currentValue = currentText.isEmpty() ? juce::String::fromUTF8 ("\xe2\x80\x94")
+    const auto currentValue = currentText.isEmpty() ? juce::String::fromUTF8 ("-")
                                                     : currentText;
     tonnetz::theme::drawTracked (g, currentValue, valueFont, tonnetz::theme::accent,
                                  tonnetz::theme::trackingValue, valueRect.withX (secondX),
@@ -893,7 +893,7 @@ void TonnetzAudioProcessorEditor::paintStatus (juce::Graphics& g, juce::Rectangl
                              + tonnetz::theme::trackedWidth (currentText, valueFont,
                                                              tonnetz::theme::trackingValue)
                              + 6.0f;
-        tonnetz::theme::drawTracked (g, juce::String::fromUTF8 ("\xc2\xb7 live"), unitFont,
+        tonnetz::theme::drawTracked (g, juce::String::fromUTF8 ("- live"), unitFont,
                                      tonnetz::theme::muted, 0.5f,
                                      valueRect.withX (suffixX),
                                      juce::Justification::centredLeft);
@@ -970,8 +970,8 @@ void TonnetzAudioProcessorEditor::updateProgressionControls()
 void TonnetzAudioProcessorEditor::updateTransportButton()
 {
     transportButton.setButtonText (playing
-                                       ? juce::String::fromUTF8 ("\xe2\x9d\x9a\xe2\x9d\x9a pause")
-                                       : juce::String::fromUTF8 ("\xe2\x96\xb6 play"));
+                                       ? juce::String::fromUTF8 ("|| pause")
+                                       : juce::String::fromUTF8 ("|> play"));
 }
 
 void TonnetzAudioProcessorEditor::tickTransport()
@@ -1049,10 +1049,10 @@ void TonnetzAudioProcessorEditor::refreshProgressionUi (bool appended)
     };
 
     chordsField.setEntries (chordEntries (progression.chords()),
-                            juce::String::fromUTF8 ("\xe2\x80\xba"),
+                            juce::String::fromUTF8 (">"),
                             static_cast<int> (tonnetz::progressionChordCap), appended);
     transformsField.setEntries (tokenEntries (progression.transformTokens()),
-                                juce::String::fromUTF8 ("\xc2\xb7"),
+                                juce::String::fromUTF8 ("."),
                                 static_cast<int> (tonnetz::progressionTransformCap), appended);
 
     trailSteps = buildTrail();
