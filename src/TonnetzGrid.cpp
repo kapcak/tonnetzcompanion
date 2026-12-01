@@ -1,0 +1,249 @@
+#include "TonnetzGrid.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace
+{
+const char* const noteNames[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+
+const juce::Colour backgroundNodeFill { 0xff3a3a3a };
+const juce::Colour backgroundNodeOutline { 0xff666666 };
+const juce::Colour edgeColour { 0xff444444 };
+const juce::Colour majorTint { 0x11e0a060 };
+const juce::Colour minorTint { 0x1160a0e0 };
+const juce::Colour currentFill { 0x55e0a060 };
+const juce::Colour currentStroke { 0xffffcc66 };
+const juce::Colour neighbourStroke { 0xff88ccff };
+
+char relationLetter (tonnetz::Relation relation)
+{
+    switch (relation)
+    {
+        case tonnetz::Relation::P: return 'P';
+        case tonnetz::Relation::L: return 'L';
+        case tonnetz::Relation::R: return 'R';
+    }
+
+    return '?';
+}
+}
+
+juce::String chordName (const tonnetz::Triangle& triangle)
+{
+    const auto root = tonnetz::triangleRoot (triangle);
+    return juce::String (noteNames[root])
+           + (triangle.mode == tonnetz::Mode::Major ? " major" : " minor");
+}
+
+TonnetzGrid::TonnetzGrid()
+{
+    setOpaque (false);
+}
+
+double TonnetzGrid::cellSize() const
+{
+    return 64.0 * zoom;
+}
+
+juce::Point<float> TonnetzGrid::latticeToLocal (double u, double v) const
+{
+    const double cell = cellSize();
+    return { static_cast<float> ((u + 0.5 * v) * cell),
+             static_cast<float> (-(std::sqrt (3.0) / 2.0) * v * cell) };
+}
+
+std::optional<tonnetz::Triangle> TonnetzGrid::triangleAtPixel (juce::Point<float> pixel) const
+{
+    const auto [u, v] = tonnetz::latticeFromLocal (pixel.x - offset.x, pixel.y - offset.y, cellSize());
+    return tonnetz::triangleAt (u, v);
+}
+
+void TonnetzGrid::paint (juce::Graphics& g)
+{
+    if (! centred && getWidth() > 0 && getHeight() > 0)
+    {
+        offset = { getWidth() * 0.5f, getHeight() * 0.5f };
+        centred = true;
+    }
+
+    const double cell = cellSize();
+
+    auto toPixel = [this] (double u, double v)
+    {
+        const auto local = latticeToLocal (u, v);
+        return juce::Point<float> (local.x + offset.x, local.y + offset.y);
+    };
+
+    auto trianglePath = [&toPixel] (const tonnetz::Triangle& t)
+    {
+        juce::Point<float> points[3];
+
+        if (t.mode == tonnetz::Mode::Major)
+        {
+            points[0] = toPixel (t.u, t.v);
+            points[1] = toPixel (t.u + 1, t.v);
+            points[2] = toPixel (t.u, t.v + 1);
+        }
+        else
+        {
+            points[0] = toPixel (t.u + 1, t.v);
+            points[1] = toPixel (t.u, t.v + 1);
+            points[2] = toPixel (t.u + 1, t.v + 1);
+        }
+
+        juce::Path path;
+        path.startNewSubPath (points[0]);
+        path.lineTo (points[1]);
+        path.lineTo (points[2]);
+        path.closeSubPath();
+        return path;
+    };
+
+    double minU = 1.0e9, maxU = -1.0e9, minV = 1.0e9, maxV = -1.0e9;
+
+    for (const auto x : { 0.0f, static_cast<float> (getWidth()) })
+    {
+        for (const auto y : { 0.0f, static_cast<float> (getHeight()) })
+        {
+            const auto [u, v] = tonnetz::latticeFromLocal (x - offset.x, y - offset.y, cell);
+            minU = std::min (minU, u);
+            maxU = std::max (maxU, u);
+            minV = std::min (minV, v);
+            maxV = std::max (maxV, v);
+        }
+    }
+
+    const int u0 = static_cast<int> (std::floor (minU)) - 2;
+    const int u1 = static_cast<int> (std::ceil (maxU)) + 2;
+    const int v0 = static_cast<int> (std::floor (minV)) - 2;
+    const int v1 = static_cast<int> (std::ceil (maxV)) + 2;
+
+    for (int v = v0; v <= v1; ++v)
+    {
+        for (int u = u0; u <= u1; ++u)
+        {
+            for (const auto mode : { tonnetz::Mode::Major, tonnetz::Mode::Minor })
+            {
+                const tonnetz::Triangle triangle { u, v, mode };
+                const auto path = trianglePath (triangle);
+
+                g.setColour (mode == tonnetz::Mode::Major ? majorTint : minorTint);
+                g.fillPath (path);
+
+                g.setColour (edgeColour);
+                g.strokePath (path, juce::PathStrokeType (1.0f));
+            }
+        }
+    }
+
+    const auto currentPath = trianglePath (current);
+    g.setColour (currentFill);
+    g.fillPath (currentPath);
+    g.setColour (currentStroke);
+    g.strokePath (currentPath, juce::PathStrokeType (2.0f));
+
+    for (const auto& neighbour : tonnetz::edgeNeighbors (current))
+    {
+        const auto path = trianglePath (neighbour);
+        g.setColour (neighbourStroke);
+        g.strokePath (path, juce::PathStrokeType (2.0f));
+
+        if (const auto rel = tonnetz::relation (current, neighbour))
+        {
+            const auto centre = path.getBounds().getCentre();
+            g.setColour (neighbourStroke);
+            g.setFont (14.0f);
+            g.drawText (juce::String::charToString (relationLetter (*rel)),
+                        juce::Rectangle<float> (centre.x - 8.0f, centre.y - 8.0f, 16.0f, 16.0f),
+                        juce::Justification::centred);
+        }
+    }
+
+    if (selected.has_value())
+    {
+        g.setColour (juce::Colours::white);
+        g.strokePath (trianglePath (*selected), juce::PathStrokeType (2.0f));
+    }
+
+    for (int v = v0 - 1; v <= v1 + 1; ++v)
+    {
+        for (int u = u0 - 1; u <= u1 + 1; ++u)
+        {
+            const auto node = toPixel (u, v);
+
+            g.setColour (backgroundNodeFill);
+            g.fillEllipse (node.x - 5.0f, node.y - 5.0f, 10.0f, 10.0f);
+            g.setColour (backgroundNodeOutline);
+            g.drawEllipse (node.x - 5.0f, node.y - 5.0f, 10.0f, 10.0f, 1.0f);
+
+            if (zoom >= 0.7)
+            {
+                g.setColour (juce::Colours::white);
+                g.setFont (12.0f);
+                g.drawText (noteNames[tonnetz::pitchClass (u, v)],
+                            juce::Rectangle<float> (node.x + 8.0f, node.y - 8.0f, 40.0f, 16.0f),
+                            juce::Justification::centredLeft);
+            }
+        }
+    }
+}
+
+void TonnetzGrid::select (const tonnetz::Triangle& triangle)
+{
+    selected = triangle;
+    repaint();
+
+    if (onSelectionChanged)
+        onSelectionChanged (triangle);
+}
+
+void TonnetzGrid::mouseDown (const juce::MouseEvent& event)
+{
+    mouseDownPos = event.position;
+    offsetAtMouseDown = offset;
+    dragStartedOnTriangle = triangleAtPixel (event.position).has_value();
+    panning = false;
+}
+
+void TonnetzGrid::mouseDrag (const juce::MouseEvent& event)
+{
+    if (dragStartedOnTriangle)
+        return;
+
+    if (event.getDistanceFromDragStart() > 2)
+        panning = true;
+
+    if (panning)
+    {
+        offset = offsetAtMouseDown + (event.position - mouseDownPos);
+        repaint();
+    }
+}
+
+void TonnetzGrid::mouseUp (const juce::MouseEvent& event)
+{
+    if (dragStartedOnTriangle && event.getDistanceFromDragStart() <= 4)
+    {
+        if (const auto triangle = triangleAtPixel (event.position))
+            select (*triangle);
+    }
+
+    panning = false;
+}
+
+void TonnetzGrid::mouseWheelMove (const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel)
+{
+    if (wheel.deltaY == 0.0f)
+        return;
+
+    const auto [u, v] = tonnetz::latticeFromLocal (event.position.x - offset.x,
+                                                   event.position.y - offset.y,
+                                                   cellSize());
+
+    zoom = juce::jlimit (0.5, 3.0, zoom * (wheel.deltaY > 0.0f ? 1.1 : 0.9));
+
+    const auto local = latticeToLocal (u, v);
+    offset = { event.position.x - local.x, event.position.y - local.y };
+    repaint();
+}

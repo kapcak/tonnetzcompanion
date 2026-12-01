@@ -35,7 +35,8 @@ juce_add_plugin(TonnetzPlugin
 
 target_sources(TonnetzPlugin PRIVATE
     src/PluginProcessor.cpp
-    src/PluginEditor.cpp)
+    src/PluginEditor.cpp
+    src/TonnetzGrid.cpp)
 
 target_include_directories(TonnetzPlugin PRIVATE src)
 
@@ -57,7 +58,8 @@ target_sources(TonnetzTests PRIVATE
     tests/TestMain.cpp
     tests/NeoRiemannianTests.cpp
     tests/ChordDetectorTests.cpp
-    tests/MidiExportTests.cpp)
+    tests/MidiExportTests.cpp
+    tests/TonnetzGridTests.cpp)
 
 target_compile_definitions(TonnetzTests PRIVATE
     JUCE_WEB_BROWSER=0

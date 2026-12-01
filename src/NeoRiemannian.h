@@ -2,6 +2,7 @@
 
 #include <array>
 #include <optional>
+#include <utility>
 
 namespace tonnetz
 {
@@ -28,4 +29,8 @@ int triangleRoot (const Triangle& t);
 std::array<Triangle, 3> edgeNeighbors (const Triangle& t);
 
 std::optional<Relation> relation (const Triangle& a, const Triangle& b);
+
+Triangle triangleAt (double uf, double vf);
+
+std::pair<double, double> latticeFromLocal (double x, double y, double cell);
 }

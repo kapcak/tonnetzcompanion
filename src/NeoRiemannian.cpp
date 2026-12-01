@@ -1,5 +1,7 @@
 #include "NeoRiemannian.h"
 
+#include <cmath>
+
 namespace tonnetz
 {
 namespace
@@ -65,5 +67,26 @@ std::optional<Relation> relation (const Triangle& a, const Triangle& b)
     }
 
     return std::nullopt;
+}
+
+Triangle triangleAt (double uf, double vf)
+{
+    const double fu = std::floor (uf);
+    const double fv = std::floor (vf);
+    const double a = uf - fu;
+    const double b = vf - fv;
+
+    // The diagonal (a + b == 1) belongs to the down triangle.
+    const auto mode = a + b < 1.0 ? Mode::Major : Mode::Minor;
+
+    return { static_cast<int> (fu), static_cast<int> (fv), mode };
+}
+
+std::pair<double, double> latticeFromLocal (double x, double y, double cell)
+{
+    const double v = -y / ((std::sqrt (3.0) / 2.0) * cell);
+    const double u = x / cell - 0.5 * v;
+
+    return { u, v };
 }
 }

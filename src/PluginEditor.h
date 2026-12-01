@@ -3,6 +3,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "PluginProcessor.h"
+#include "TonnetzGrid.h"
 
 class TonnetzAudioProcessorEditor : public juce::AudioProcessorEditor
 {
@@ -15,6 +16,10 @@ public:
 
 private:
     TonnetzAudioProcessor& processorRef;
+
+    TonnetzGrid grid;
+    juce::Label selectedLabel;
+    juce::Label currentLabel;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TonnetzAudioProcessorEditor)
 };
