@@ -18,7 +18,7 @@ juce::String beatsTag (double beats)
     return juce::String (beats, 2).trimCharactersAtEnd ("0");
 }
 
-const char* const groupLabels[] = { "PRESET", "ROOT", "LENGTH", "SOUND", "EXPORT", "FILE" };
+const char* const groupLabels[] = { "PRESET", "ROOT", "TRANSPORT", "LENGTH", "SOUND", "EXPORT", "FILE" };
 
 const char* const progressionNoteNames[] = { "C", "C#", "D", "D#", "E", "F",
                                              "F#", "G", "G#", "A", "A#", "B" };
@@ -160,6 +160,28 @@ void HistoryField::tickScroll()
     if (std::abs (scrollTarget - scrollOffset) < 0.5f)
         scrollOffset = scrollTarget;
 
+    repaint();
+}
+
+void HistoryField::scrollToIndex (int index)
+{
+    if (index < 0 || index >= static_cast<int> (entries.size()))
+        return;
+
+    const auto view = valuesView();
+    if (contentWidth <= view.getWidth())
+        return;
+
+    float x = 0.0f;
+    for (int i = 0; i < index; ++i)
+        x += chipWidths[static_cast<std::size_t> (i)] + historySeparatorWidth;
+
+    const auto centred = x + chipWidths[static_cast<std::size_t> (index)] * 0.5f
+                         - view.getWidth() * 0.5f;
+
+    following = false;
+    newCount = 0;
+    scrollTarget = juce::jlimit (0.0f, maxOffset(), centred);
     repaint();
 }
 
@@ -573,6 +595,34 @@ TonnetzAudioProcessorEditor::TonnetzAudioProcessorEditor (TonnetzAudioProcessor&
     rootCombo.setColour (juce::ComboBox::arrowColourId, tonnetz::theme::muted);
     addAndMakeVisible (rootCombo);
 
+    transportButton.setButtonText (juce::String::fromUTF8 ("\xe2\x96\xb6 play"));
+    transportButton.onClick = [this]
+    {
+        if (playing)
+        {
+            playing = false;
+            updateTransportButton();
+            return;
+        }
+
+        if (progression.size() == 0 || trailSteps.empty())
+            return;
+
+        if (playStepIndex < 0 || playStepIndex >= static_cast<int> (trailSteps.size()))
+            playStepIndex = 0;
+
+        playing = true;
+        beatAccumulator = 0.0;
+        lastTransportMs = juce::Time::getMillisecondCounterHiRes();
+        const auto triangle = trailSteps[static_cast<std::size_t> (playStepIndex)].triangle;
+        processorRef.triggerPreview (tonnetz::chordPitches (triangle));
+        grid.setPlayhead (triangle);
+        chordsField.scrollToIndex (playStepIndex);
+        transformsField.scrollToIndex (playStepIndex);
+        updateTransportButton();
+    };
+    addAndMakeVisible (transportButton);
+
     dragHandle.makeDragUrl = [this] { return prepareDragUrl(); };
     dragHandle.makeDragImage = [this] { return makeDragImage(); };
     addAndMakeVisible (dragHandle);
@@ -587,6 +637,7 @@ TonnetzAudioProcessorEditor::TonnetzAudioProcessorEditor (TonnetzAudioProcessor&
     undoButton.setButtonText (juce::String::fromUTF8 ("\xe2\x9f\xb2 UNDO"));
     undoButton.onClick = [this]
     {
+        stopTransport();
         progression.undo();
         refreshProgressionUi();
     };
@@ -595,6 +646,7 @@ TonnetzAudioProcessorEditor::TonnetzAudioProcessorEditor (TonnetzAudioProcessor&
     resetButton.setButtonText (juce::String::fromUTF8 ("\xe2\x9c\x95 RESET"));
     resetButton.onClick = [this]
     {
+        stopTransport();
         progression.reset();
         refreshProgressionUi();
     };
@@ -602,6 +654,7 @@ TonnetzAudioProcessorEditor::TonnetzAudioProcessorEditor (TonnetzAudioProcessor&
 
     grid.onSelectionChanged = [this] (const tonnetz::Triangle& triangle)
     {
+        stopTransport();
         selectedText = chordName (triangle);
         processorRef.triggerPreview (tonnetz::chordPitches (triangle));
         progression.push ({ tonnetz::triangleRoot (triangle), triangle.mode }, triangle);
@@ -652,6 +705,7 @@ void TonnetzAudioProcessorEditor::timerCallback()
     grid.tickPan();
     chordsField.tickScroll();
     transformsField.tickScroll();
+    tickTransport();
 
     const auto packed = processorRef.getPackedTriad();
     if (packed == lastPackedTriad)
@@ -670,6 +724,7 @@ void TonnetzAudioProcessorEditor::timerCallback()
 
         if (! sameAsLast)
         {
+            stopTransport();
             progression.push (triad);
             refreshProgressionUi (true);
 
@@ -883,6 +938,7 @@ void TonnetzAudioProcessorEditor::applySelectedPreset()
     const int rootPc = rootCombo.getSelectedId() - 1;
     const auto chords = tonnetz::resolve (tonnetz::presets()[presetIndex], rootPc);
 
+    stopTransport();
     progression.reset();
 
     if (! chords.empty())
@@ -906,6 +962,61 @@ void TonnetzAudioProcessorEditor::updateProgressionControls()
     const bool canUndo = progression.size() > 0;
     undoButton.setEnabled (canUndo);
     undoButton.setAlpha (canUndo ? 1.0f : 0.5f);
+
+    transportButton.setEnabled (canUndo);
+    transportButton.setAlpha (canUndo ? 1.0f : 0.5f);
+}
+
+void TonnetzAudioProcessorEditor::updateTransportButton()
+{
+    transportButton.setButtonText (playing
+                                       ? juce::String::fromUTF8 ("\xe2\x9d\x9a\xe2\x9d\x9a pause")
+                                       : juce::String::fromUTF8 ("\xe2\x96\xb6 play"));
+}
+
+void TonnetzAudioProcessorEditor::tickTransport()
+{
+    if (! playing)
+        return;
+
+    const auto now = juce::Time::getMillisecondCounterHiRes();
+    const auto delta = juce::jlimit (0.0, 0.25, (now - lastTransportMs) / 1000.0);
+    lastTransportMs = now;
+
+    beatAccumulator += delta * processorRef.getHostBpm() / 60.0;
+
+    const auto stepBeats = chordLengthBeats();
+
+    while (playing && beatAccumulator >= stepBeats)
+    {
+        beatAccumulator -= stepBeats;
+        advancePlayStep();
+    }
+}
+
+void TonnetzAudioProcessorEditor::advancePlayStep()
+{
+    if (trailSteps.empty())
+    {
+        stopTransport();
+        return;
+    }
+
+    playStepIndex = (playStepIndex + 1) % static_cast<int> (trailSteps.size());
+    const auto triangle = trailSteps[static_cast<std::size_t> (playStepIndex)].triangle;
+    processorRef.triggerPreview (tonnetz::chordPitches (triangle));
+    grid.setPlayhead (triangle);
+    chordsField.scrollToIndex (playStepIndex);
+    transformsField.scrollToIndex (playStepIndex);
+}
+
+void TonnetzAudioProcessorEditor::stopTransport()
+{
+    playing = false;
+    playStepIndex = -1;
+    beatAccumulator = 0.0;
+    grid.setPlayhead (std::nullopt);
+    updateTransportButton();
 }
 
 void TonnetzAudioProcessorEditor::refreshProgressionUi (bool appended)
@@ -944,7 +1055,8 @@ void TonnetzAudioProcessorEditor::refreshProgressionUi (bool appended)
                                 juce::String::fromUTF8 ("\xc2\xb7"),
                                 static_cast<int> (tonnetz::progressionTransformCap), appended);
 
-    grid.setTrails (buildTrail());
+    trailSteps = buildTrail();
+    grid.setTrails (trailSteps);
     updateProgressionControls();
 }
 
@@ -1069,6 +1181,7 @@ void TonnetzAudioProcessorEditor::resized()
     const GroupSpec specs[] = {
         { tonnetz::theme::presetComboWidth, &presetCombo },
         { tonnetz::theme::minComboWidth, &rootCombo },
+        { tonnetz::theme::transportButtonWidth, &transportButton },
         { tonnetz::theme::minComboWidth, &lengthCombo },
         { tonnetz::theme::minComboWidth, &soundCombo },
         { tonnetz::theme::dragHandleWidth, &dragHandle },

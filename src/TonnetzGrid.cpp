@@ -111,6 +111,12 @@ void TonnetzGrid::setTrails (std::vector<tonnetz::TrailStep> steps)
     repaint();
 }
 
+void TonnetzGrid::setPlayhead (std::optional<tonnetz::Triangle> triangle)
+{
+    playhead = triangle;
+    repaint();
+}
+
 void TonnetzGrid::centerOn (const tonnetz::Triangle& triangle)
 {
     ensureCentred();
@@ -366,6 +372,15 @@ void TonnetzGrid::paint (juce::Graphics& g)
                     g.strokePath (path, juce::PathStrokeType (5.0f * s));
                     g.setColour (glow);
                     g.strokePath (path, juce::PathStrokeType (2.2f * s));
+                }
+
+                if (playhead.has_value() && *playhead == triangle)
+                {
+                    g.setColour (tonnetz::theme::playheadFill);
+                    g.fillPath (path);
+                    g.setColour (tonnetz::theme::playheadStroke);
+                    g.strokePath (path, juce::PathStrokeType (2.0f, juce::PathStrokeType::curved,
+                                                              juce::PathStrokeType::rounded));
                 }
 
                 // P/L/R letters have priority on the canonical neighbour cells.

@@ -52,6 +52,10 @@ namespace tonnetz::theme
     inline constexpr float jumpDashOff       = 4.0f;
     inline constexpr float jumpDashAlpha     = 0.7f;
 
+    // Transport playhead: accent ring over the trail fill.
+    inline const juce::Colour playheadStroke { 0xff7d8bff };
+    inline const juce::Colour playheadFill   { 0x267d8bff };
+
     // White 5.5% state layer (Material hover overlay).
     inline const juce::Colour stateLayer     { 0x0effffff };
 
@@ -72,6 +76,7 @@ namespace tonnetz::theme
     inline constexpr int   minComboWidth  = 128;
     inline constexpr int   dragHandleWidth = 136;
     inline constexpr int   saveButtonWidth = 110;
+    inline constexpr int   transportButtonWidth = 104;
     inline constexpr float microHeight    = 9.0f;
     inline constexpr float valueHeight    = 16.0f;
     inline constexpr float trackingMicro  = 1.8f;

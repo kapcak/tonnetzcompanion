@@ -50,6 +50,8 @@ public:
 
     std::uint16_t getPackedTriad() const { return packedTriad.load (std::memory_order_relaxed); }
 
+    double getHostBpm() const { return hostBpm.load (std::memory_order_relaxed); }
+
     juce::AudioProcessorValueTreeState& getValueTreeState() { return apvts; }
 
     juce::var getViewState();
@@ -65,6 +67,7 @@ private:
     tonnetz::ChordDetector detector;
     tonnetz::PreviewSynth previewSynth;
     std::atomic<std::uint16_t> packedTriad { 0 };
+    std::atomic<double> hostBpm { 120.0 };
 
     juce::AudioProcessorValueTreeState apvts;
     juce::CriticalSection viewStateLock;

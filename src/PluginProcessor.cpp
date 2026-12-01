@@ -87,6 +87,12 @@ void TonnetzAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
                                           juce::MidiBuffer& midiMessages)
 {
     juce::ScopedNoDenormals noDenormals;
+
+    if (auto* head = getPlayHead())
+        if (const auto position = head->getPosition())
+            if (const auto bpm = position->getBpm())
+                hostBpm.store (*bpm, std::memory_order_relaxed);
+
     buffer.clear();
     previewSynth.render (buffer);
 

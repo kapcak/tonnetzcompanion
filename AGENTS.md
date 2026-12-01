@@ -94,6 +94,16 @@ folder points at the build dir).
   "32/32" counter stays a fixed overlay, and the fade sits on whichever side still
   has hidden content. Scroll state is widget-local — it never touches progression
   data, selection, trails or sound.
+- Transport: a TRANSPORT play/pause button (disabled at 50% alpha while the
+  progression is empty) loops the progression through the preview synth. Editor-
+  owned on the 30 Hz timer: `deltaSeconds * hostBpm / 60` beats accumulate and
+  advance one step per `LENGTH` beats. `hostBpm` is an atomic read in
+  `processBlock` from `getPosition()`, 120 fallback when absent; no parameters.
+  The playing step's trail occurrence gets a 2px accent ring on the grid, and both
+  history fields scroll to it. Pause keeps the step; play resumes it; play from a
+  stopped state starts at step 0. Reset, Undo, preset fill, or any new step push
+  stops playback and clears the playhead (no hot-swap). Closing the editor window
+  stops playback (accepted limitation).
 - Cross-platform code only in shared modules (macOS/AU port is planned later).
   No Win32 API outside an explicitly named `*_Win32` file.
 

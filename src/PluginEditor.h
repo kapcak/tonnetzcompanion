@@ -81,6 +81,7 @@ public:
     void setEntries (std::vector<Entry> newEntries, juce::String newSeparator, int newCap,
                      bool appended = false);
     void tickScroll();
+    void scrollToIndex (int index);
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -146,6 +147,10 @@ private:
     void refreshProgressionUi (bool appended = false);
     void updateProgressionControls();
     void applySelectedPreset();
+    void tickTransport();
+    void advancePlayStep();
+    void stopTransport();
+    void updateTransportButton();
 
     TonnetzAudioProcessor& processorRef;
 
@@ -163,6 +168,7 @@ private:
     HoverComboBox rootCombo;
     ExportDragHandle dragHandle;
     juce::TextButton saveButton;
+    juce::TextButton transportButton;
 
     HistoryField chordsField;
     HistoryField transformsField;
@@ -171,6 +177,12 @@ private:
 
     tonnetz::Progression progression;
     std::optional<tonnetz::Triad> lastLiveTriad;
+
+    std::vector<tonnetz::TrailStep> trailSteps;
+    bool playing = false;
+    int playStepIndex = -1;
+    double beatAccumulator = 0.0;
+    double lastTransportMs = 0.0;
 
     std::vector<GroupLayout> groupLayouts;
     juce::Rectangle<int> statusArea;

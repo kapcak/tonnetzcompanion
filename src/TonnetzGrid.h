@@ -30,6 +30,7 @@ public:
 
     void setCurrent (std::optional<tonnetz::Triangle> triangle);
     void setTrails (std::vector<tonnetz::TrailStep> steps);
+    void setPlayhead (std::optional<tonnetz::Triangle> triangle);
 
     // Occurrences currently covered by the viewport (both modes per cell).
     std::vector<tonnetz::Triangle> visibleTriangles();
@@ -69,6 +70,7 @@ private:
     std::optional<tonnetz::Triangle> hovered;
 
     std::vector<tonnetz::TrailStep> trail;
+    std::optional<tonnetz::Triangle> playhead;
     std::optional<juce::Point<float>> panTarget;
 
     juce::Point<float> mouseDownPos;
