@@ -137,26 +137,29 @@ void TonnetzGrid::paint (juce::Graphics& g)
         }
     }
 
-    const auto currentPath = trianglePath (current);
-    g.setColour (currentFill);
-    g.fillPath (currentPath);
-    g.setColour (currentStroke);
-    g.strokePath (currentPath, juce::PathStrokeType (2.0f));
-
-    for (const auto& neighbour : tonnetz::edgeNeighbors (current))
+    if (current.has_value())
     {
-        const auto path = trianglePath (neighbour);
-        g.setColour (neighbourStroke);
-        g.strokePath (path, juce::PathStrokeType (2.0f));
+        const auto currentPath = trianglePath (*current);
+        g.setColour (currentFill);
+        g.fillPath (currentPath);
+        g.setColour (currentStroke);
+        g.strokePath (currentPath, juce::PathStrokeType (2.0f));
 
-        if (const auto rel = tonnetz::relation (current, neighbour))
+        for (const auto& neighbour : tonnetz::edgeNeighbors (*current))
         {
-            const auto centre = path.getBounds().getCentre();
+            const auto path = trianglePath (neighbour);
             g.setColour (neighbourStroke);
-            g.setFont (juce::Font (juce::FontOptions (14.0f)));
-            g.drawText (juce::String::charToString (relationLetter (*rel)),
-                        juce::Rectangle<float> (centre.x - 8.0f, centre.y - 8.0f, 16.0f, 16.0f),
-                        juce::Justification::centred);
+            g.strokePath (path, juce::PathStrokeType (2.0f));
+
+            if (const auto rel = tonnetz::relation (*current, neighbour))
+            {
+                const auto centre = path.getBounds().getCentre();
+                g.setColour (neighbourStroke);
+                g.setFont (juce::Font (juce::FontOptions (14.0f)));
+                g.drawText (juce::String::charToString (relationLetter (*rel)),
+                            juce::Rectangle<float> (centre.x - 8.0f, centre.y - 8.0f, 16.0f, 16.0f),
+                            juce::Justification::centred);
+            }
         }
     }
 
@@ -187,6 +190,12 @@ void TonnetzGrid::paint (juce::Graphics& g)
             }
         }
     }
+}
+
+void TonnetzGrid::setCurrent (std::optional<tonnetz::Triangle> triangle)
+{
+    current = triangle;
+    repaint();
 }
 
 void TonnetzGrid::select (const tonnetz::Triangle& triangle)

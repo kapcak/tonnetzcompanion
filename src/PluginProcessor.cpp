@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "TriadState.h"
 
 TonnetzAudioProcessor::TonnetzAudioProcessor()
     : AudioProcessor (BusesProperties()
@@ -11,6 +12,8 @@ TonnetzAudioProcessor::~TonnetzAudioProcessor() = default;
 
 void TonnetzAudioProcessor::prepareToPlay (double, int)
 {
+    detector.reset();
+    packedTriad.store (0, std::memory_order_relaxed);
 }
 
 void TonnetzAudioProcessor::releaseResources()
@@ -24,10 +27,28 @@ bool TonnetzAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) 
 }
 
 void TonnetzAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
-                                          juce::MidiBuffer&)
+                                          juce::MidiBuffer& midiMessages)
 {
     juce::ScopedNoDenormals noDenormals;
     buffer.clear();
+
+    for (const auto metadata : midiMessages)
+    {
+        const auto msg = metadata.getMessage();
+
+        if (msg.isNoteOn())
+            detector.noteOn (msg.getNoteNumber());
+        else if (msg.isNoteOff())
+            detector.noteOff (msg.getNoteNumber());
+        else if (msg.isAllNotesOff() || msg.isAllSoundOff())
+            detector.reset();
+    }
+
+    const auto triad = detector.currentTriad();
+    packedTriad.store (triad.has_value()
+                           ? tonnetz::packTriad (triad->rootPc, triad->mode, true)
+                           : tonnetz::packTriad (0, tonnetz::Mode::Major, false),
+                       std::memory_order_relaxed);
 }
 
 juce::AudioProcessorEditor* TonnetzAudioProcessor::createEditor()

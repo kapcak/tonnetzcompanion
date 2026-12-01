@@ -22,6 +22,8 @@ public:
 
     std::function<void (const tonnetz::Triangle&)> onSelectionChanged;
 
+    void setCurrent (std::optional<tonnetz::Triangle> triangle);
+
 private:
     double cellSize() const;
     juce::Point<float> latticeToLocal (double u, double v) const;
@@ -32,7 +34,7 @@ private:
     juce::Point<float> offset { 0.0f, 0.0f };
     bool centred = false;
 
-    tonnetz::Triangle current { 0, 0, tonnetz::Mode::Major };
+    std::optional<tonnetz::Triangle> current;
     std::optional<tonnetz::Triangle> selected;
 
     juce::Point<float> mouseDownPos;

@@ -82,6 +82,16 @@ Triangle triangleAt (double uf, double vf)
     return { static_cast<int> (fu), static_cast<int> (fv), mode };
 }
 
+Triangle triangleForTriad (int rootPc, Mode mode)
+{
+    // 7 is its own inverse mod 12, so the u whose node is pitch class p is 7*p.
+    if (mode == Mode::Major)
+        return { wrap12 (7 * rootPc), 0, Mode::Major };
+
+    // A down-triangle roots four semitones above its base node.
+    return { wrap12 (7 * wrap12 (rootPc + 8)), 0, Mode::Minor };
+}
+
 std::pair<double, double> latticeFromLocal (double x, double y, double cell)
 {
     const double v = -y / ((std::sqrt (3.0) / 2.0) * cell);

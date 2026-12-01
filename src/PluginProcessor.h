@@ -1,6 +1,11 @@
 #pragma once
 
+#include <atomic>
+#include <cstdint>
+
 #include <juce_audio_processors/juce_audio_processors.h>
+
+#include "ChordDetector.h"
 
 class TonnetzAudioProcessor : public juce::AudioProcessor
 {
@@ -32,6 +37,11 @@ public:
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;
 
+    std::uint16_t getPackedTriad() const { return packedTriad.load (std::memory_order_relaxed); }
+
 private:
+    tonnetz::ChordDetector detector;
+    std::atomic<std::uint16_t> packedTriad { 0 };
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TonnetzAudioProcessor)
 };
