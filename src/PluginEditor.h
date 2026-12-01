@@ -78,14 +78,31 @@ public:
         bool accent = false;
     };
 
-    void setEntries (std::vector<Entry> newEntries, juce::String newSeparator, int newCap);
+    void setEntries (std::vector<Entry> newEntries, juce::String newSeparator, int newCap,
+                     bool appended = false);
+    void tickScroll();
 
     void paint (juce::Graphics&) override;
+    void resized() override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    void mouseDown (const juce::MouseEvent&) override;
 
 private:
+    juce::Rectangle<float> valuesView() const;
+    juce::Rectangle<float> pillBounds() const;
+    float maxOffset() const;
+    void rebuildLayout();
+
     std::vector<Entry> entries;
+    std::vector<float> chipWidths;
     juce::String separator;
     int cap = 0;
+    float contentWidth = 0.0f;
+
+    float scrollOffset = 0.0f;
+    float scrollTarget = 0.0f;
+    bool following = true;
+    int newCount = 0;
 };
 
 class TonnetzAudioProcessorEditor : public juce::AudioProcessorEditor,
@@ -126,7 +143,7 @@ private:
     double chordLengthBeats() const;
     void paintStatus (juce::Graphics&, juce::Rectangle<int> area) const;
     std::vector<tonnetz::TrailStep> buildTrail();
-    void refreshProgressionUi();
+    void refreshProgressionUi (bool appended = false);
     void updateProgressionControls();
 
     TonnetzAudioProcessor& processorRef;

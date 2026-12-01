@@ -41,12 +41,172 @@ juce::String relationText (tonnetz::Relation relation)
 }
 }
 
-void HistoryField::setEntries (std::vector<Entry> newEntries, juce::String newSeparator, int newCap)
+namespace
 {
+constexpr float historyChipPadding = 5.0f;
+constexpr float historyChipHeight = 20.0f;
+constexpr float historySeparatorWidth = 10.0f;
+
+juce::Font historyFont()
+{
+    return tonnetz::theme::fontFor (tonnetz::theme::Weight::Medium, 10.5f);
+}
+}
+
+juce::Rectangle<float> HistoryField::valuesView() const
+{
+    const auto content = getLocalBounds().toFloat().reduced (10.0f, 5.0f);
+    const auto font = historyFont();
+    const auto counter = juce::String (static_cast<int> (entries.size())) + "/"
+                         + juce::String (cap);
+    const auto counterWidth = tonnetz::theme::trackedWidth (counter, font, 0.3f) + 6.0f;
+    return content.withTrimmedRight (counterWidth);
+}
+
+float HistoryField::maxOffset() const
+{
+    const auto view = valuesView();
+    if (view.getWidth() <= 0.0f)
+        return 0.0f;
+
+    return juce::jmax (0.0f, contentWidth - view.getWidth());
+}
+
+void HistoryField::rebuildLayout()
+{
+    chipWidths.clear();
+    chipWidths.reserve (entries.size());
+
+    const auto font = historyFont();
+    contentWidth = 0.0f;
+
+    for (std::size_t i = 0; i < entries.size(); ++i)
+    {
+        const auto width = tonnetz::theme::trackedWidth (entries[i].label, font, 0.3f)
+                           + historyChipPadding * 2.0f;
+        chipWidths.push_back (width);
+        contentWidth += width;
+
+        if (i + 1 < entries.size())
+            contentWidth += historySeparatorWidth;
+    }
+}
+
+void HistoryField::setEntries (std::vector<Entry> newEntries, juce::String newSeparator,
+                               int newCap, bool appended)
+{
+    const auto oldSize = entries.size();
     entries = std::move (newEntries);
     separator = std::move (newSeparator);
     cap = newCap;
+    rebuildLayout();
+
+    const auto tail = maxOffset();
+
+    if (entries.empty())
+    {
+        following = true;
+        scrollOffset = 0.0f;
+        scrollTarget = 0.0f;
+        newCount = 0;
+        repaint();
+        return;
+    }
+
+    if (! appended && entries.size() < oldSize)
+    {
+        scrollOffset = juce::jlimit (0.0f, tail, scrollOffset);
+        scrollTarget = following ? tail : scrollOffset;
+        newCount = juce::jmax (0, newCount - 1);
+    }
+    else if (appended)
+    {
+        if (following)
+        {
+            scrollTarget = tail;
+            newCount = 0;
+        }
+        else
+        {
+            ++newCount;
+            scrollTarget = scrollOffset;
+        }
+    }
+    else
+    {
+        scrollOffset = juce::jlimit (0.0f, tail, scrollOffset);
+        scrollTarget = following ? tail : scrollOffset;
+    }
+
     repaint();
+}
+
+void HistoryField::resized()
+{
+    const auto tail = maxOffset();
+    scrollOffset = juce::jlimit (0.0f, tail, scrollOffset);
+    scrollTarget = following ? tail : juce::jlimit (0.0f, tail, scrollTarget);
+    repaint();
+}
+
+void HistoryField::tickScroll()
+{
+    if (std::abs (scrollTarget - scrollOffset) < 0.5f)
+        return;
+
+    scrollOffset += (scrollTarget - scrollOffset) * 0.35f;
+
+    if (std::abs (scrollTarget - scrollOffset) < 0.5f)
+        scrollOffset = scrollTarget;
+
+    repaint();
+}
+
+void HistoryField::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& wheel)
+{
+    const auto tail = maxOffset();
+    if (tail <= 0.0f)
+        return;
+
+    // Windows wheel notch is ~0.234 in JUCE units; scale to ~40 px per notch.
+    const auto step = (wheel.deltaX + wheel.deltaY) * 170.0f;
+    if (std::abs (step) < 0.01f)
+        return;
+
+    scrollOffset = juce::jlimit (0.0f, tail, scrollOffset - step);
+    scrollTarget = scrollOffset;
+    following = scrollOffset >= tail - 4.0f;
+
+    if (following)
+        newCount = 0;
+
+    repaint();
+}
+
+void HistoryField::mouseDown (const juce::MouseEvent& event)
+{
+    if (newCount > 0 && pillBounds().contains (event.position))
+    {
+        following = true;
+        newCount = 0;
+        scrollTarget = maxOffset();
+        repaint();
+    }
+}
+
+juce::Rectangle<float> HistoryField::pillBounds() const
+{
+    if (newCount <= 0)
+        return {};
+
+    const auto view = valuesView();
+    const auto font = tonnetz::theme::fontFor (tonnetz::theme::Weight::Medium, 9.5f);
+    const auto text = juce::String::fromUTF8 ("\xe2\x86\x93 ") + juce::String (newCount)
+                      + " new";
+    const auto width = tonnetz::theme::trackedWidth (text, font, 0.3f) + 20.0f;
+    const auto height = 18.0f;
+
+    return { view.getRight() - width - 4.0f, view.getCentreY() - height * 0.5f, width, height };
 }
 
 void HistoryField::paint (juce::Graphics& g)
@@ -59,7 +219,7 @@ void HistoryField::paint (juce::Graphics& g)
     g.drawRoundedRectangle (bounds, 10.0f, 1.0f);
 
     const auto content = getLocalBounds().toFloat().reduced (10.0f, 5.0f);
-    const auto font = tonnetz::theme::fontFor (tonnetz::theme::Weight::Medium, 10.5f);
+    const auto font = historyFont();
 
     const auto counter = juce::String (static_cast<int> (entries.size())) + "/"
                          + juce::String (cap);
@@ -73,29 +233,10 @@ void HistoryField::paint (juce::Graphics& g)
     if (entries.empty() || valuesArea.getWidth() <= 0.0f)
         return;
 
-    const float chipPadding = 5.0f;
-    const float chipHeight = 20.0f;
-    const float separatorWidth = 10.0f;
-
-    std::vector<float> widths;
-    widths.reserve (entries.size());
-
-    for (const auto& entry : entries)
-        widths.push_back (tonnetz::theme::trackedWidth (entry.label, font, 0.3f)
-                          + chipPadding * 2.0f);
-
-    float total = 0.0f;
-
-    for (std::size_t i = 0; i < widths.size(); ++i)
-    {
-        total += widths[i];
-
-        if (i + 1 < widths.size())
-            total += separatorWidth;
-    }
-
-    const bool clipped = total > valuesArea.getWidth();
-    float x = valuesArea.getRight() - total;
+    const auto viewWidth = valuesArea.getWidth();
+    const bool overflow = contentWidth > viewWidth;
+    float x = overflow ? valuesArea.getX() - scrollOffset
+                       : valuesArea.getRight() - contentWidth;
     const auto centreY = valuesArea.getCentreY();
 
     g.saveState();
@@ -103,8 +244,8 @@ void HistoryField::paint (juce::Graphics& g)
 
     for (std::size_t i = 0; i < entries.size(); ++i)
     {
-        const juce::Rectangle<float> chip { x, centreY - chipHeight * 0.5f,
-                                            widths[i], chipHeight };
+        const juce::Rectangle<float> chip { x, centreY - historyChipHeight * 0.5f,
+                                            chipWidths[i], historyChipHeight };
 
         g.setColour (tonnetz::theme::hover);
         g.fillRoundedRectangle (chip, 6.0f);
@@ -113,18 +254,18 @@ void HistoryField::paint (juce::Graphics& g)
                                                        : tonnetz::theme::text,
                                      0.3f, chip, juce::Justification::centred);
 
-        x += widths[i];
+        x += chipWidths[i];
 
         if (i + 1 < entries.size())
         {
             tonnetz::theme::drawTracked (g, separator, font, tonnetz::theme::faint, 0.0f,
-                                         { x, centreY - 8.0f, separatorWidth, 16.0f },
+                                         { x, centreY - 8.0f, historySeparatorWidth, 16.0f },
                                          juce::Justification::centred);
-            x += separatorWidth;
+            x += historySeparatorWidth;
         }
     }
 
-    if (clipped)
+    if (scrollOffset > 0.5f)
     {
         const auto fadeRight = valuesArea.getX() + 24.0f;
         juce::ColourGradient fade (tonnetz::theme::surface, valuesArea.getX(), 0.0f,
@@ -134,7 +275,32 @@ void HistoryField::paint (juce::Graphics& g)
         g.fillRect (valuesArea.withWidth (24.0f));
     }
 
+    if (overflow && scrollOffset < contentWidth - viewWidth - 0.5f)
+    {
+        const auto fadeLeft = valuesArea.getRight() - 24.0f;
+        juce::ColourGradient fade (tonnetz::theme::surface.withAlpha (0.0f), fadeLeft, 0.0f,
+                                   tonnetz::theme::surface, valuesArea.getRight(), 0.0f,
+                                   false);
+        g.setGradientFill (fade);
+        g.fillRect (valuesArea.withLeft (fadeLeft));
+    }
+
     g.restoreState();
+
+    if (newCount > 0)
+    {
+        const auto pill = pillBounds();
+        const auto pillFont = tonnetz::theme::fontFor (tonnetz::theme::Weight::SemiBold, 9.5f);
+        const auto text = juce::String::fromUTF8 ("\xe2\x86\x93 ") + juce::String (newCount)
+                          + " new";
+
+        g.setColour (tonnetz::theme::accent.withAlpha (0.18f));
+        g.fillRoundedRectangle (pill, 9.0f);
+        g.setColour (tonnetz::theme::accent);
+        g.drawRoundedRectangle (pill.reduced (0.5f), 9.0f, 1.0f);
+        tonnetz::theme::drawTracked (g, text, pillFont, tonnetz::theme::accent, 0.3f, pill,
+                                     juce::Justification::centred);
+    }
 }
 
 TonnetzLookAndFeel::TonnetzLookAndFeel()
@@ -409,7 +575,7 @@ TonnetzAudioProcessorEditor::TonnetzAudioProcessorEditor (TonnetzAudioProcessor&
         selectedText = chordName (triangle);
         processorRef.triggerPreview (tonnetz::chordPitches (triangle));
         progression.push ({ tonnetz::triangleRoot (triangle), triangle.mode }, triangle);
-        refreshProgressionUi();
+        refreshProgressionUi (true);
         updateExportControls();
         repaint (statusArea);
     };
@@ -454,6 +620,8 @@ double TonnetzAudioProcessorEditor::chordLengthBeats() const
 void TonnetzAudioProcessorEditor::timerCallback()
 {
     grid.tickPan();
+    chordsField.tickScroll();
+    transformsField.tickScroll();
 
     const auto packed = processorRef.getPackedTriad();
     if (packed == lastPackedTriad)
@@ -473,7 +641,7 @@ void TonnetzAudioProcessorEditor::timerCallback()
         if (! sameAsLast)
         {
             progression.push (triad);
-            refreshProgressionUi();
+            refreshProgressionUi (true);
 
             const auto steps = buildTrail();
             if (! steps.empty())
@@ -683,7 +851,7 @@ void TonnetzAudioProcessorEditor::updateProgressionControls()
     undoButton.setAlpha (canUndo ? 1.0f : 0.5f);
 }
 
-void TonnetzAudioProcessorEditor::refreshProgressionUi()
+void TonnetzAudioProcessorEditor::refreshProgressionUi (bool appended)
 {
     auto chordEntries = [] (const std::vector<tonnetz::Triad>& chords)
     {
@@ -714,10 +882,10 @@ void TonnetzAudioProcessorEditor::refreshProgressionUi()
 
     chordsField.setEntries (chordEntries (progression.chords()),
                             juce::String::fromUTF8 ("\xe2\x80\xba"),
-                            static_cast<int> (tonnetz::progressionChordCap));
+                            static_cast<int> (tonnetz::progressionChordCap), appended);
     transformsField.setEntries (tokenEntries (progression.transformTokens()),
                                 juce::String::fromUTF8 ("\xc2\xb7"),
-                                static_cast<int> (tonnetz::progressionTransformCap));
+                                static_cast<int> (tonnetz::progressionTransformCap), appended);
 
     grid.setTrails (buildTrail());
     updateProgressionControls();

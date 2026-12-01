@@ -75,6 +75,14 @@ folder points at the build dir).
   tween (`TonnetzGrid::centerOn` + `tickPan` driven by the editor's 30 Hz timer);
   no re-tween when the centroid is already in the central 50% of the viewport.
   Manual clicks do not recentre.
+- Progression history fields scroll horizontally (wheel deltaX + deltaY mapped to
+  pixels); both fields follow the tail independently after an append via a ~200 ms
+  `tickScroll` lerp on the 30 Hz timer. Scrolling back into history unfollows and
+  shows a "↓ N new" pill at the right edge; clicking it re-arms follow and animates
+  to the tail. Undo clamps the offset in place, Reset returns to the tail, the
+  "32/32" counter stays a fixed overlay, and the fade sits on whichever side still
+  has hidden content. Scroll state is widget-local — it never touches progression
+  data, selection, trails or sound.
 - Cross-platform code only in shared modules (macOS/AU port is planned later).
   No Win32 API outside an explicitly named `*_Win32` file.
 
