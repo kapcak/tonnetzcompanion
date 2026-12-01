@@ -70,6 +70,7 @@ target_sources(TonnetzTests PRIVATE
     tests/ChordDetectorTests.cpp
     tests/MidiExportTests.cpp
     tests/TonnetzGridTests.cpp
+    tests/ProgressionTests.cpp
     tests/PluginProcessorStateTests.cpp
     tests/StateTests.cpp
     tests/UiHelpersTests.cpp
