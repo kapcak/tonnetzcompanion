@@ -18,8 +18,9 @@ cmake --build build --config Release
 ```
 
 Requires Visual Studio 2022 Build Tools (C++ workload) and CMake ≥ 3.22.
-The VST3 is copied to the system VST3 folder after build
-(`COPY_PLUGIN_AFTER_BUILD`).
+The VST3 lands in `build/TonnetzPlugin_artefacts/Release/VST3/` — point
+Ableton's "Use custom VST3 plugin folder" at it (copying to the system VST3
+folder needs admin, so auto-copy is off).
 
 ## Tests
 

@@ -83,7 +83,7 @@ tonnetz-plugin/
 **Objective:** `cmake --build` produces a VST3 + Standalone that loads (silent), with test target wired.
 
 **Tasks:**
-1. `git init`, `CMakeLists.txt` with `FetchContent_Declare(JUCE ...)` (juce-framework/JUCE, tag `8.0.x` latest stable), `juce_add_plugin(TonnetzPlugin ... PRODUCT_NAME "Tonnetz Companion" COMPANY_NAME "kapbi" PLUGIN_MANUFACTURER_CODE Kpbi PLUGIN_CODE Tnzc FORMATS VST3 Standalone IS_SYNTH TRUE NEEDS_MIDI_INPUT TRUE NEEDS_MIDI_OUTPUT FALSE COPY_PLUGIN_AFTER_BUILD TRUE)`.
+1. `git init`, `CMakeLists.txt` with `FetchContent_Declare(JUCE ...)` (juce-framework/JUCE, tag `8.0.x` latest stable), `juce_add_plugin(TonnetzPlugin ... PRODUCT_NAME "Tonnetz Companion" COMPANY_NAME "kapbi" PLUGIN_MANUFACTURER_CODE Kpbi PLUGIN_CODE Tnzc FORMATS VST3 Standalone IS_SYNTH TRUE NEEDS_MIDI_INPUT TRUE NEEDS_MIDI_OUTPUT FALSE COPY_PLUGIN_AFTER_BUILD FALSE)` (no auto-copy: the system VST3 folder needs admin; Ableton's custom VST3 folder points at the build artefacts dir instead).
 2. Minimal `PluginProcessor` (silent `processBlock`: clears audio, passes MIDI untouched), `PluginEditor` (empty component, fixed size 900x600, resizable with limits).
 3. `tests/` console target `TonnetzTests` linking `juce_core` + logic sources, with one placeholder test.
 4. `AGENTS.md` (build/test commands, conventions, decisions list from above).

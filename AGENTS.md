@@ -6,14 +6,20 @@ Ableton Live (Windows). See `docs/implementation-plan.md` for the full plan.
 
 ## Build & test
 
+Toolchain: VS 2022 Build Tools (no Visual Studio IDE). CMake and Ninja ship
+inside Build Tools and are NOT on PATH — prepend before building:
+
 ```bash
+export PATH="/c/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin:$PATH"
 cmake -B build -G "Visual Studio 17 2022"
 cmake --build build --config Release                     # plugin + standalone
 cmake --build build --config Release --target TonnetzTests
 build/TonnetzTests_artefacts/Release/TonnetzTests.exe    # tests: quote the output
 ```
 
-If the VS generator is unavailable, plain `cmake -B build` with the default generator is acceptable.
+VST3 artefact: `build/TonnetzPlugin_artefacts/Release/VST3/Tonnetz Companion.vst3`
+(no auto-copy to the system VST3 folder — it needs admin; Ableton's custom VST3
+folder points at the build dir).
 
 ## Checks before every commit
 
