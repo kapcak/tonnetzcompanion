@@ -46,6 +46,11 @@ std::vector<std::uint8_t> encodeVarint (int value)
     return bytes;
 }
 
+double beatsForChoiceIndex (int index)
+{
+    return std::pow (2.0, juce::jlimit (0, 6, index) - 2);
+}
+
 std::array<int, 3> chordPitches (const Triangle& triangle)
 {
     const int root = 48 + triangleRoot (triangle);

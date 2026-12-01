@@ -4,11 +4,37 @@
 
 TonnetzAudioProcessor::TonnetzAudioProcessor()
     : AudioProcessor (BusesProperties()
-                          .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
+                          .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+      apvts (*this, nullptr, "TonnetzCompanion", createParameterLayout())
 {
 }
 
 TonnetzAudioProcessor::~TonnetzAudioProcessor() = default;
+
+juce::AudioProcessorValueTreeState::ParameterLayout TonnetzAudioProcessor::createParameterLayout()
+{
+    juce::AudioProcessorValueTreeState::ParameterLayout layout;
+
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        tonnetz::chordLengthParamId, "Chord Length",
+        juce::StringArray { "1/4 beat", "1/2 beat", "1 beat", "2 beats",
+                            "4 beats", "8 beats", "16 beats" },
+        tonnetz::defaultChordLengthIndex));
+
+    return layout;
+}
+
+juce::var TonnetzAudioProcessor::getViewState()
+{
+    const juce::ScopedLock lock (viewStateLock);
+    return viewState;
+}
+
+void TonnetzAudioProcessor::setViewState (const juce::var& state)
+{
+    const juce::ScopedLock lock (viewStateLock);
+    viewState = state;
+}
 
 void TonnetzAudioProcessor::prepareToPlay (double, int)
 {
@@ -109,12 +135,30 @@ void TonnetzAudioProcessor::changeProgramName (int, const juce::String&)
 {
 }
 
-void TonnetzAudioProcessor::getStateInformation (juce::MemoryBlock&)
+void TonnetzAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
+    auto state = apvts.copyState();
+    state.setProperty ("viewState", getViewState(), nullptr);
+
+    if (auto xml = state.createXml())
+        copyXmlToBinary (*xml, destData);
 }
 
-void TonnetzAudioProcessor::setStateInformation (const void*, int)
+void TonnetzAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
+    if (data == nullptr || sizeInBytes <= 0)
+        return;
+
+    std::unique_ptr<juce::XmlElement> xml (getXmlFromBinary (data, sizeInBytes));
+    if (xml == nullptr || ! xml->hasTagName (apvts.state.getType()))
+        return;
+
+    const auto tree = juce::ValueTree::fromXml (*xml);
+    if (! tree.isValid())
+        return;
+
+    setViewState (tree.getProperty ("viewState"));
+    apvts.replaceState (tree);
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

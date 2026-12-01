@@ -61,7 +61,11 @@ target_sources(TonnetzTests PRIVATE
     tests/ChordDetectorTests.cpp
     tests/MidiExportTests.cpp
     tests/TonnetzGridTests.cpp
-    tests/PluginProcessorStateTests.cpp)
+    tests/PluginProcessorStateTests.cpp
+    tests/StateTests.cpp
+    src/PluginProcessor.cpp
+    src/PluginEditor.cpp
+    src/TonnetzGrid.cpp)
 
 target_compile_definitions(TonnetzTests PRIVATE
     JUCE_WEB_BROWSER=0
@@ -69,6 +73,7 @@ target_compile_definitions(TonnetzTests PRIVATE
 
 target_link_libraries(TonnetzTests PRIVATE
     tonnetz_core
-    juce::juce_core
+    juce::juce_audio_processors
+    juce::juce_gui_basics
     juce::juce_recommended_config_flags
     juce::juce_recommended_warning_flags)

@@ -53,6 +53,8 @@ private:
     juce::Image makeDragImage() const;
     void updateExportControls();
     void saveChord();
+    int lengthChoiceIndex() const;
+    double chordLengthBeats() const;
 
     TonnetzAudioProcessor& processorRef;
 
@@ -61,12 +63,12 @@ private:
     juce::Label currentLabel;
 
     juce::ComboBox lengthCombo;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> lengthAttachment;
     ExportDragHandle dragHandle;
     juce::TextButton saveButton { "Save .mid..." };
 
     std::unique_ptr<juce::FileChooser> fileChooser;
 
-    double chordLengthBeats = 4.0;
     std::optional<tonnetz::Triangle> currentTriangle;
 
     std::uint16_t lastPackedTriad = 0;

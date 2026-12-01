@@ -22,10 +22,14 @@ public:
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
 
     std::function<void (const tonnetz::Triangle&)> onSelectionChanged;
+    std::function<void()> onViewChanged;
 
     void setCurrent (std::optional<tonnetz::Triangle> triangle);
 
     std::optional<tonnetz::Triangle> getSelected() const { return selected; }
+
+    juce::var getViewState() const;
+    void setViewState (const juce::var& state);
 
 private:
     double cellSize() const;

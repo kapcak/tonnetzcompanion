@@ -7,6 +7,12 @@
 
 #include "ChordDetector.h"
 
+namespace tonnetz
+{
+constexpr const char* chordLengthParamId = "chordLength";
+constexpr int defaultChordLengthIndex = 4;
+}
+
 class TonnetzAudioProcessor : public juce::AudioProcessor
 {
 public:
@@ -39,9 +45,20 @@ public:
 
     std::uint16_t getPackedTriad() const { return packedTriad.load (std::memory_order_relaxed); }
 
+    juce::AudioProcessorValueTreeState& getValueTreeState() { return apvts; }
+
+    juce::var getViewState();
+    void setViewState (const juce::var& state);
+
 private:
+    static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
+
     tonnetz::ChordDetector detector;
     std::atomic<std::uint16_t> packedTriad { 0 };
+
+    juce::AudioProcessorValueTreeState apvts;
+    juce::CriticalSection viewStateLock;
+    juce::var viewState;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TonnetzAudioProcessor)
 };

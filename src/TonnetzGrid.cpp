@@ -204,6 +204,55 @@ void TonnetzGrid::setCurrent (std::optional<tonnetz::Triangle> triangle)
     repaint();
 }
 
+juce::var TonnetzGrid::getViewState() const
+{
+    if (! centred)
+        return {};
+
+    auto* object = new juce::DynamicObject();
+    object->setProperty ("zoom", zoom);
+    object->setProperty ("offsetX", offset.x);
+    object->setProperty ("offsetY", offset.y);
+
+    if (selected.has_value())
+    {
+        object->setProperty ("selectedU", selected->u);
+        object->setProperty ("selectedV", selected->v);
+        object->setProperty ("selectedMode", selected->mode == tonnetz::Mode::Major ? "major" : "minor");
+    }
+
+    return juce::var (object);
+}
+
+void TonnetzGrid::setViewState (const juce::var& state)
+{
+    const auto* object = state.getDynamicObject();
+    if (object == nullptr)
+        return;
+
+    if (object->hasProperty ("zoom"))
+        zoom = juce::jlimit (0.5, 3.0, static_cast<double> (object->getProperty ("zoom")));
+
+    if (object->hasProperty ("offsetX") && object->hasProperty ("offsetY"))
+        offset = { static_cast<float> (object->getProperty ("offsetX")),
+                   static_cast<float> (object->getProperty ("offsetY")) };
+
+    selected = std::nullopt;
+    if (object->hasProperty ("selectedU") && object->hasProperty ("selectedV"))
+        selected = tonnetz::Triangle {
+            static_cast<int> (object->getProperty ("selectedU")),
+            static_cast<int> (object->getProperty ("selectedV")),
+            object->getProperty ("selectedMode").toString() == "minor"
+                ? tonnetz::Mode::Minor
+                : tonnetz::Mode::Major };
+
+    centred = true;
+    repaint();
+
+    if (selected.has_value() && onSelectionChanged)
+        onSelectionChanged (*selected);
+}
+
 void TonnetzGrid::select (const tonnetz::Triangle& triangle)
 {
     selected = triangle;
@@ -211,6 +260,9 @@ void TonnetzGrid::select (const tonnetz::Triangle& triangle)
 
     if (onSelectionChanged)
         onSelectionChanged (triangle);
+
+    if (onViewChanged)
+        onViewChanged();
 }
 
 void TonnetzGrid::mouseDown (const juce::MouseEvent& event)
@@ -229,6 +281,9 @@ void TonnetzGrid::mouseDrag (const juce::MouseEvent& event)
     {
         offset = offsetAtMouseDown + (event.position - mouseDownPos);
         repaint();
+
+        if (onViewChanged)
+            onViewChanged();
     }
 }
 
@@ -254,4 +309,7 @@ void TonnetzGrid::mouseWheelMove (const juce::MouseEvent& event, const juce::Mou
     const auto local = latticeToLocal (u, v);
     offset = { event.position.x - local.x, event.position.y - local.y };
     repaint();
+
+    if (onViewChanged)
+        onViewChanged();
 }

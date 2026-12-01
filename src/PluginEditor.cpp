@@ -7,22 +7,6 @@
 
 namespace
 {
-struct LengthOption
-{
-    const char* label;
-    double beats;
-};
-
-const LengthOption lengthOptions[] = {
-    { "1/4 beat", 0.25 },
-    { "1/2 beat", 0.5 },
-    { "1 beat", 1.0 },
-    { "2 beats", 2.0 },
-    { "4 beats", 4.0 },
-    { "8 beats", 8.0 },
-    { "16 beats", 16.0 },
-};
-
 juce::String beatsTag (double beats)
 {
     if (beats == std::floor (beats))
@@ -114,17 +98,8 @@ TonnetzAudioProcessorEditor::TonnetzAudioProcessorEditor (TonnetzAudioProcessor&
     currentLabel.setJustificationType (juce::Justification::centredLeft);
     addAndMakeVisible (currentLabel);
 
-    for (int i = 0; i < juce::numElementsInArray (lengthOptions); ++i)
-        lengthCombo.addItem (lengthOptions[i].label, i + 1);
-
-    lengthCombo.setSelectedId (5, juce::dontSendNotification); // 4 beats
-    lengthCombo.onChange = [this]
-    {
-        const auto index = lengthCombo.getSelectedId() - 1;
-
-        if (index >= 0 && index < juce::numElementsInArray (lengthOptions))
-            chordLengthBeats = lengthOptions[index].beats;
-    };
+    lengthAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (
+        processorRef.getValueTreeState(), tonnetz::chordLengthParamId, lengthCombo);
     lengthCombo.setColour (juce::ComboBox::backgroundColourId, juce::Colour (0xff2f2f2f));
     lengthCombo.setColour (juce::ComboBox::textColourId, juce::Colours::white);
     lengthCombo.setColour (juce::ComboBox::outlineColourId, juce::Colour (0xff6a6a6a));
@@ -145,14 +120,34 @@ TonnetzAudioProcessorEditor::TonnetzAudioProcessorEditor (TonnetzAudioProcessor&
         selectedLabel.setText ("Selected: " + chordName (triangle), juce::dontSendNotification);
         updateExportControls();
     };
+    grid.onViewChanged = [this] { processorRef.setViewState (grid.getViewState()); };
     addAndMakeVisible (grid);
+
+    grid.setViewState (processorRef.getViewState());
 
     updateExportControls();
 
     startTimerHz (30);
 }
 
-TonnetzAudioProcessorEditor::~TonnetzAudioProcessorEditor() = default;
+TonnetzAudioProcessorEditor::~TonnetzAudioProcessorEditor()
+{
+    processorRef.setViewState (grid.getViewState());
+}
+
+int TonnetzAudioProcessorEditor::lengthChoiceIndex() const
+{
+    if (const auto* value = processorRef.getValueTreeState()
+                                .getRawParameterValue (tonnetz::chordLengthParamId))
+        return static_cast<int> (std::lround (value->load()));
+
+    return tonnetz::defaultChordLengthIndex;
+}
+
+double TonnetzAudioProcessorEditor::chordLengthBeats() const
+{
+    return tonnetz::beatsForChoiceIndex (lengthChoiceIndex());
+}
 
 void TonnetzAudioProcessorEditor::timerCallback()
 {
@@ -191,7 +186,7 @@ std::optional<tonnetz::Triangle> TonnetzAudioProcessorEditor::exportTarget() con
 
 juce::String TonnetzAudioProcessorEditor::exportFileName (const tonnetz::Triangle& triangle) const
 {
-    return "TonnetzCompanion_" + chordShortName (triangle) + "_" + beatsTag (chordLengthBeats)
+    return "TonnetzCompanion_" + chordShortName (triangle) + "_" + beatsTag (chordLengthBeats())
            + "b.mid";
 }
 
@@ -201,7 +196,7 @@ juce::String TonnetzAudioProcessorEditor::prepareDragUrl()
     if (! target.has_value())
         return {};
 
-    const auto bytes = tonnetz::buildChordSmf (tonnetz::chordPitches (*target), chordLengthBeats);
+    const auto bytes = tonnetz::buildChordSmf (tonnetz::chordPitches (*target), chordLengthBeats());
     const auto file = juce::File::getSpecialLocation (juce::File::tempDirectory)
                           .getChildFile (exportFileName (*target));
 
@@ -228,7 +223,8 @@ juce::Image TonnetzAudioProcessorEditor::makeDragImage() const
 
         g.setColour (juce::Colours::lightgrey);
         g.setFont (juce::Font (juce::FontOptions (12.0f)));
-        g.drawText (beatsTag (chordLengthBeats) + " beat" + (chordLengthBeats == 1.0 ? "" : "s"),
+        const auto beats = chordLengthBeats();
+        g.drawText (beatsTag (beats) + " beat" + (beats == 1.0 ? "" : "s"),
                     juce::Rectangle<int> (10, 25, 140, 18), juce::Justification::centredLeft);
     }
 
@@ -248,7 +244,7 @@ void TonnetzAudioProcessorEditor::saveChord()
     if (! target.has_value())
         return;
 
-    const auto bytes = tonnetz::buildChordSmf (tonnetz::chordPitches (*target), chordLengthBeats);
+    const auto bytes = tonnetz::buildChordSmf (tonnetz::chordPitches (*target), chordLengthBeats());
     const auto initialFile = juce::File::getSpecialLocation (juce::File::userDesktopDirectory)
                                  .getChildFile (exportFileName (*target));
 
