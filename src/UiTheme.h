@@ -68,6 +68,7 @@ namespace tonnetz::theme
     inline constexpr int   rowGap         = 14;
     inline constexpr int   labelGap       = 9;
     inline constexpr int   controlHeight  = 46;
+    inline constexpr int   presetComboWidth = 230;
     inline constexpr int   minComboWidth  = 128;
     inline constexpr int   dragHandleWidth = 136;
     inline constexpr int   saveButtonWidth = 110;

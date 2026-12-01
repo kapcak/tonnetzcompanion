@@ -71,6 +71,17 @@ folder points at the build dir).
   occurrence, falling back to `triangleForTriad` (flagged as a jump). All steps
   use `trailMidi`; colours/widths live in `UiTheme.h` (`trailArrow*`, `jumpDash*`)
   and never replace the current-chord highlight or selection stroke.
+- Progression presets (`src/Presets.h`, pure data + `resolve()`): a PRESET combo
+  (17 entries, item 1 "— preset —" = unset) fills the progression after a reset.
+  Each preset is a list of `(semitone offset, mode)` steps; ROOT (C..B, default C)
+  is the **tonal centre** — the major tonic for major-key presets, the minor tonic
+  for i-based ones — not necessarily the first chord. Selecting a preset pushes
+  step 0 pinned at `triangleForTriad`, the rest as live steps (trail arrows), then
+  centers the grid on the last step. Changing ROOT while a preset is selected
+  re-fills; ROOT alone or re-selecting "— preset —" is a no-op. Presets: Axis,
+  Sensitive, Doo-wop, Three-chord, Pachelbel Canon, Jazz ii–V–I, Mixolydian,
+  Andalusian, minor i–VI–III–VII, Royal Road, Komuro, Marusa, Evangelion, Mario,
+  Zelda, Epic rise, Interstellar.
 - Live steps centre the grid viewport on the placed occurrence via a ~300 ms
   tween (`TonnetzGrid::centerOn` + `tickPan` driven by the editor's 30 Hz timer);
   no re-tween when the centroid is already in the central 50% of the viewport.

@@ -145,6 +145,7 @@ private:
     std::vector<tonnetz::TrailStep> buildTrail();
     void refreshProgressionUi (bool appended = false);
     void updateProgressionControls();
+    void applySelectedPreset();
 
     TonnetzAudioProcessor& processorRef;
 
@@ -158,6 +159,8 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> lengthAttachment;
     HoverComboBox soundCombo;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> soundAttachment;
+    HoverComboBox presetCombo;
+    HoverComboBox rootCombo;
     ExportDragHandle dragHandle;
     juce::TextButton saveButton;
 

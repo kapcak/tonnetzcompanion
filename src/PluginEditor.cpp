@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "MidiExport.h"
+#include "Presets.h"
 #include "TriadState.h"
 #include "UiHelpers.h"
 #include "UiTheme.h"
@@ -17,7 +18,7 @@ juce::String beatsTag (double beats)
     return juce::String (beats, 2).trimCharactersAtEnd ("0");
 }
 
-const char* const groupLabels[] = { "LENGTH", "SOUND", "EXPORT", "FILE" };
+const char* const groupLabels[] = { "PRESET", "ROOT", "LENGTH", "SOUND", "EXPORT", "FILE" };
 
 const char* const progressionNoteNames[] = { "C", "C#", "D", "D#", "E", "F",
                                              "F#", "G", "G#", "A", "A#", "B" };
@@ -543,6 +544,35 @@ TonnetzAudioProcessorEditor::TonnetzAudioProcessorEditor (TonnetzAudioProcessor&
     soundCombo.setColour (juce::ComboBox::arrowColourId, tonnetz::theme::muted);
     addAndMakeVisible (soundCombo);
 
+    presetCombo.addItem (juce::String::fromUTF8 ("\xe2\x80\x94 preset \xe2\x80\x94"), 1);
+    for (std::size_t i = 0; i < tonnetz::presets().size(); ++i)
+        presetCombo.addItem (tonnetz::presets()[i].label, static_cast<int> (i) + 2);
+    presetCombo.setSelectedId (1, juce::dontSendNotification);
+    presetCombo.onChange = [this]
+    {
+        if (presetCombo.getSelectedId() > 1)
+            applySelectedPreset();
+    };
+    presetCombo.setColour (juce::ComboBox::textColourId, tonnetz::theme::text);
+    presetCombo.setColour (juce::ComboBox::backgroundColourId, tonnetz::theme::surface);
+    presetCombo.setColour (juce::ComboBox::outlineColourId, tonnetz::theme::hairline);
+    presetCombo.setColour (juce::ComboBox::arrowColourId, tonnetz::theme::muted);
+    addAndMakeVisible (presetCombo);
+
+    for (int i = 0; i < 12; ++i)
+        rootCombo.addItem (progressionNoteNames[i], i + 1);
+    rootCombo.setSelectedId (1, juce::dontSendNotification);
+    rootCombo.onChange = [this]
+    {
+        if (presetCombo.getSelectedId() > 1)
+            applySelectedPreset();
+    };
+    rootCombo.setColour (juce::ComboBox::textColourId, tonnetz::theme::text);
+    rootCombo.setColour (juce::ComboBox::backgroundColourId, tonnetz::theme::surface);
+    rootCombo.setColour (juce::ComboBox::outlineColourId, tonnetz::theme::hairline);
+    rootCombo.setColour (juce::ComboBox::arrowColourId, tonnetz::theme::muted);
+    addAndMakeVisible (rootCombo);
+
     dragHandle.makeDragUrl = [this] { return prepareDragUrl(); };
     dragHandle.makeDragImage = [this] { return makeDragImage(); };
     addAndMakeVisible (dragHandle);
@@ -844,6 +874,33 @@ std::vector<tonnetz::TrailStep> TonnetzAudioProcessorEditor::buildTrail()
     return steps;
 }
 
+void TonnetzAudioProcessorEditor::applySelectedPreset()
+{
+    const int presetIndex = presetCombo.getSelectedId() - 2;
+    if (presetIndex < 0 || presetIndex >= static_cast<int> (tonnetz::presets().size()))
+        return;
+
+    const int rootPc = rootCombo.getSelectedId() - 1;
+    const auto chords = tonnetz::resolve (tonnetz::presets()[presetIndex], rootPc);
+
+    progression.reset();
+
+    if (! chords.empty())
+    {
+        const auto& first = chords.front();
+        progression.push (first, tonnetz::triangleForTriad (first.rootPc, first.mode));
+
+        for (std::size_t i = 1; i < chords.size(); ++i)
+            progression.push (chords[i]);
+    }
+
+    refreshProgressionUi();
+
+    const auto steps = buildTrail();
+    if (! steps.empty())
+        grid.centerOn (steps.back().triangle);
+}
+
 void TonnetzAudioProcessorEditor::updateProgressionControls()
 {
     const bool canUndo = progression.size() > 0;
@@ -1010,6 +1067,8 @@ void TonnetzAudioProcessorEditor::resized()
     };
 
     const GroupSpec specs[] = {
+        { tonnetz::theme::presetComboWidth, &presetCombo },
+        { tonnetz::theme::minComboWidth, &rootCombo },
         { tonnetz::theme::minComboWidth, &lengthCombo },
         { tonnetz::theme::minComboWidth, &soundCombo },
         { tonnetz::theme::dragHandleWidth, &dragHandle },

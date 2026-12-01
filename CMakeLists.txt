@@ -71,6 +71,7 @@ target_sources(TonnetzTests PRIVATE
     tests/MidiExportTests.cpp
     tests/TonnetzGridTests.cpp
     tests/ProgressionTests.cpp
+    tests/PresetsTests.cpp
     tests/PluginProcessorStateTests.cpp
     tests/StateTests.cpp
     tests/UiHelpersTests.cpp
