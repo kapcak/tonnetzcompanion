@@ -14,6 +14,14 @@ FetchContent_Declare(
     GIT_SHALLOW TRUE)
 FetchContent_MakeAvailable(JUCE)
 
+add_library(tonnetz_core STATIC
+    src/NeoRiemannian.cpp
+    src/ChordDetector.cpp
+    src/MidiExport.cpp)
+
+target_include_directories(tonnetz_core PUBLIC src)
+target_compile_features(tonnetz_core PUBLIC cxx_std_17)
+
 juce_add_plugin(TonnetzPlugin
     PRODUCT_NAME "Tonnetz Companion"
     COMPANY_NAME "kapbi"
@@ -37,6 +45,7 @@ target_compile_definitions(TonnetzPlugin PRIVATE
     JUCE_VST3_CAN_REPLACE_VST2=0)
 
 target_link_libraries(TonnetzPlugin PRIVATE
+    tonnetz_core
     juce::juce_audio_utils
     juce::juce_recommended_config_flags
     juce::juce_recommended_lto_flags
@@ -45,13 +54,17 @@ target_link_libraries(TonnetzPlugin PRIVATE
 juce_add_console_app(TonnetzTests PRODUCT_NAME "TonnetzTests")
 
 target_sources(TonnetzTests PRIVATE
-    tests/TestMain.cpp)
+    tests/TestMain.cpp
+    tests/NeoRiemannianTests.cpp
+    tests/ChordDetectorTests.cpp
+    tests/MidiExportTests.cpp)
 
 target_compile_definitions(TonnetzTests PRIVATE
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0)
 
 target_link_libraries(TonnetzTests PRIVATE
+    tonnetz_core
     juce::juce_core
     juce::juce_recommended_config_flags
     juce::juce_recommended_warning_flags)
