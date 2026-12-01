@@ -53,8 +53,16 @@ double beatsForChoiceIndex (int index)
 
 std::array<int, 3> chordPitches (const Triangle& triangle)
 {
-    const int root = 48 + triangleRoot (triangle);
-    return { root, root + (triangle.mode == Mode::Major ? 4 : 3), root + 7 };
+    const int root = triangleRoot (triangle);
+    const int third = root + (triangle.mode == Mode::Major ? 4 : 3);
+    const int fifth = root + 7;
+
+    // Fold every pitch class into C4..B4 (60 + pc) and sort ascending.
+    std::array<int, 3> pitches { 60 + root % 12,
+                                 60 + third % 12,
+                                 60 + fifth % 12 };
+    std::sort (pitches.begin(), pitches.end());
+    return pitches;
 }
 
 std::vector<std::uint8_t> buildChordSmf (const std::array<int, 3>& pitches,

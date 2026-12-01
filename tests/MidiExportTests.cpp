@@ -1,5 +1,6 @@
 #include <juce_core/juce_core.h>
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstring>
@@ -155,7 +156,15 @@ public:
             }
         }
 
-        beginTest ("chord pitches for all roots and modes");
+        beginTest ("chord pitches folded examples");
+        expect (tonnetz::chordPitches (tonnetz::triangleForTriad (0, tonnetz::Mode::Major))
+                == std::array<int, 3> { 60, 64, 67 });   // C major
+        expect (tonnetz::chordPitches (tonnetz::triangleForTriad (9, tonnetz::Mode::Minor))
+                == std::array<int, 3> { 60, 64, 69 });   // A minor
+        expect (tonnetz::chordPitches (tonnetz::triangleForTriad (11, tonnetz::Mode::Major))
+                == std::array<int, 3> { 63, 66, 71 });   // B major
+
+        beginTest ("chord pitches for all roots and modes fold into one octave");
         for (int root = 0; root < 12; ++root)
         {
             for (const auto mode : { tonnetz::Mode::Major, tonnetz::Mode::Minor })
@@ -163,10 +172,16 @@ public:
                 const auto triangle = tonnetz::triangleForTriad (root, mode);
                 const auto pitches = tonnetz::chordPitches (triangle);
 
-                expectEquals (pitches[0], 48 + root);
-                expectEquals (pitches[1] - pitches[0], mode == tonnetz::Mode::Major ? 4 : 3);
-                expectEquals (pitches[2] - pitches[0], 7);
+                // Distinct, sorted ascending, all within C4..B4.
                 expect (pitches[0] < pitches[1] && pitches[1] < pitches[2]);
+                expect (pitches[0] >= 60 && pitches[2] <= 71);
+
+                // Pitch-class set equals the triangle's triad.
+                auto expectedPcs = tonnetz::trianglePitchClasses (triangle);
+                std::array<int, 3> actualPcs { pitches[0] % 12, pitches[1] % 12, pitches[2] % 12 };
+                std::sort (expectedPcs.begin(), expectedPcs.end());
+                std::sort (actualPcs.begin(), actualPcs.end());
+                expect (actualPcs == expectedPcs);
             }
         }
 
