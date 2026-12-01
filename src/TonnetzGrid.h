@@ -25,7 +25,7 @@ public:
 private:
     double cellSize() const;
     juce::Point<float> latticeToLocal (double u, double v) const;
-    std::optional<tonnetz::Triangle> triangleAtPixel (juce::Point<float>) const;
+    tonnetz::Triangle triangleAtPixel (juce::Point<float>) const;
     void select (const tonnetz::Triangle&);
 
     double zoom = 1.0;
@@ -37,7 +37,6 @@ private:
 
     juce::Point<float> mouseDownPos;
     juce::Point<float> offsetAtMouseDown;
-    bool dragStartedOnTriangle = false;
     bool panning = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TonnetzGrid)

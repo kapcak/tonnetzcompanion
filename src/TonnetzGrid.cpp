@@ -53,7 +53,7 @@ juce::Point<float> TonnetzGrid::latticeToLocal (double u, double v) const
              static_cast<float> (-(std::sqrt (3.0) / 2.0) * v * cell) };
 }
 
-std::optional<tonnetz::Triangle> TonnetzGrid::triangleAtPixel (juce::Point<float> pixel) const
+tonnetz::Triangle TonnetzGrid::triangleAtPixel (juce::Point<float> pixel) const
 {
     const auto [u, v] = tonnetz::latticeFromLocal (pixel.x - offset.x, pixel.y - offset.y, cellSize());
     return tonnetz::triangleAt (u, v);
@@ -153,7 +153,7 @@ void TonnetzGrid::paint (juce::Graphics& g)
         {
             const auto centre = path.getBounds().getCentre();
             g.setColour (neighbourStroke);
-            g.setFont (14.0f);
+            g.setFont (juce::Font (juce::FontOptions (14.0f)));
             g.drawText (juce::String::charToString (relationLetter (*rel)),
                         juce::Rectangle<float> (centre.x - 8.0f, centre.y - 8.0f, 16.0f, 16.0f),
                         juce::Justification::centred);
@@ -180,7 +180,7 @@ void TonnetzGrid::paint (juce::Graphics& g)
             if (zoom >= 0.7)
             {
                 g.setColour (juce::Colours::white);
-                g.setFont (12.0f);
+                g.setFont (juce::Font (juce::FontOptions (12.0f)));
                 g.drawText (noteNames[tonnetz::pitchClass (u, v)],
                             juce::Rectangle<float> (node.x + 8.0f, node.y - 8.0f, 40.0f, 16.0f),
                             juce::Justification::centredLeft);
@@ -202,15 +202,11 @@ void TonnetzGrid::mouseDown (const juce::MouseEvent& event)
 {
     mouseDownPos = event.position;
     offsetAtMouseDown = offset;
-    dragStartedOnTriangle = triangleAtPixel (event.position).has_value();
     panning = false;
 }
 
 void TonnetzGrid::mouseDrag (const juce::MouseEvent& event)
 {
-    if (dragStartedOnTriangle)
-        return;
-
     if (event.getDistanceFromDragStart() > 2)
         panning = true;
 
@@ -223,11 +219,8 @@ void TonnetzGrid::mouseDrag (const juce::MouseEvent& event)
 
 void TonnetzGrid::mouseUp (const juce::MouseEvent& event)
 {
-    if (dragStartedOnTriangle && event.getDistanceFromDragStart() <= 4)
-    {
-        if (const auto triangle = triangleAtPixel (event.position))
-            select (*triangle);
-    }
+    if (! panning)
+        select (triangleAtPixel (event.position));
 
     panning = false;
 }
