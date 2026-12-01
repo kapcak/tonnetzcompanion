@@ -1,0 +1,102 @@
+name: build
+
+on:
+  push:
+    branches:
+      - master
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure
+        shell: pwsh
+        run: cmake -B build -G "Visual Studio 17 2022"
+
+      - name: Build (plugin + standalone + tests)
+        shell: pwsh
+        run: cmake --build build --config Release
+
+      - name: Run tests
+        shell: pwsh
+        run: .\build\TonnetzTests_artefacts\Release\TonnetzTests.exe
+
+      - name: Download pluginval
+        shell: pwsh
+        run: |
+          curl.exe -L -o pluginval.zip "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip"
+          Expand-Archive -Path pluginval.zip -DestinationPath pluginval -Force
+
+      - name: Validate plugin with pluginval
+        shell: pwsh
+        continue-on-error: false
+        run: |
+          $exe = Get-ChildItem -Path pluginval -Recurse -Filter pluginval.exe | Select-Object -First 1
+          if (-not $exe) { throw "pluginval.exe not found" }
+          & $exe.FullName --strictness-level 5 --skip-gui-tests --validate "build\TonnetzPlugin_artefacts\Release\VST3\Tonnetz Companion.vst3"
+
+      - name: Package VST3
+        shell: pwsh
+        run: Compress-Archive -Path "build\TonnetzPlugin_artefacts\Release\VST3\Tonnetz Companion.vst3" -DestinationPath "TonnetzCompanion-win64.zip" -Force
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: win64-vst3
+          path: TonnetzCompanion-win64.zip
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure (universal)
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+
+      - name: Build (plugin + standalone + AU + tests)
+        run: cmake --build build --config Release
+
+      - name: Run tests
+        run: |
+          TEST_BIN="$(find build -name TonnetzTests -type f | head -n 1)"
+          if [ -z "$TEST_BIN" ]; then
+            echo "TonnetzTests binary not found"
+            exit 1
+          fi
+          "$TEST_BIN"
+
+      - name: Package AU + VST3
+        run: |
+          mkdir -p dist
+          ditto "build/TonnetzPlugin_artefacts/Release/AU/Tonnetz Companion.component" "dist/Tonnetz Companion.component"
+          ditto "build/TonnetzPlugin_artefacts/Release/VST3/Tonnetz Companion.vst3" "dist/Tonnetz Companion.vst3"
+          (cd dist && zip -r -y ../TonnetzCompanion-macos.zip .)
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-au
+          path: TonnetzCompanion-macos.zip
+
+  release:
+    needs: [windows, macos]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/**/*.zip
+          generate_release_notes: true

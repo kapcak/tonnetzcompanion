@@ -32,13 +32,19 @@ juce_add_binary_data(TonnetzUIFonts
         assets/fonts/ChakraPetch-SemiBold.ttf
         assets/fonts/ChakraPetch-Bold.ttf)
 
+if(APPLE)
+    set(TONNETZ_FORMATS VST3 Standalone AU)
+else()
+    set(TONNETZ_FORMATS VST3 Standalone)
+endif()
+
 juce_add_plugin(TonnetzPlugin
     VERSION 0.5.0
     PRODUCT_NAME "Tonnetz Companion"
     COMPANY_NAME "kapbi"
     PLUGIN_MANUFACTURER_CODE Kpbi
     PLUGIN_CODE Tnzc
-    FORMATS VST3 Standalone
+    FORMATS ${TONNETZ_FORMATS}
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
