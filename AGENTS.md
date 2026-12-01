@@ -1,0 +1,50 @@
+# AGENTS.md — Tonnetz Companion
+
+VST3 instrument plugin (JUCE 8, C++17) that visualizes harmony on an Euler Tonnetz
+grid from live MIDI and exports chords via drag-and-drop .mid files. Target host:
+Ableton Live (Windows). See `docs/implementation-plan.md` for the full plan.
+
+## Build & test
+
+```bash
+cmake -B build -G "Visual Studio 17 2022"
+cmake --build build --config Release                     # plugin + standalone
+cmake --build build --config Release --target TonnetzTests
+build/TonnetzTests_artefacts/Release/TonnetzTests.exe    # tests: quote the output
+```
+
+If the VS generator is unavailable, plain `cmake -B build` with the default generator is acceptable.
+
+## Checks before every commit
+
+1. Tests: `TonnetzTests` must be green (0 failed). Test output is the proof of work.
+2. Build: `cmake --build build --config Release` must succeed with no new warnings
+   introduced by the change.
+3. No DAW is required for automated checks. Ableton testing is done by the user —
+   mark those acceptance items "for manual test" instead of claiming them.
+
+## Architecture rules (settled decisions — do not change without asking)
+
+- Plugin is a **VST3 instrument** (`IS_SYNTH TRUE`), silent audio output. NOT a
+  MIDI effect — Ableton rejects third-party VST3 MIDI effects.
+- Chord insertion: drag-and-drop of a generated .mid file from the UI. No MIDI-out
+  bus in v1.
+- Chords: **major/minor triads only**. No 7ths/extensions in v1.
+- Analysis: **live MIDI only** (note-ons/offs in `processBlock`). Plugins cannot
+  read clips offline — accepted limitation.
+- Pure-logic modules (`ChordDetector`, `NeoRiemannian`, `MidiExport`) must stay
+  free of JUCE UI/audio types (juce_core ok) and be covered by unit tests.
+- Lattice math (exact): `pc(u,v) = (7*u + 4*v) mod 12`; up-triangle at (u,v) =
+  major rooted at `pc(u,v)`; down-triangle at (u,v) = minor rooted at
+  `(pc(u,v)+4) mod 12`. NRT classification table lives in the plan.
+- Cross-platform code only in shared modules (macOS/AU port is planned later).
+  No Win32 API outside an explicitly named `*_Win32` file.
+
+## Conventions
+
+- C++17, clang-format-ish style consistent with JUCE examples (4-space indent,
+  braces on same line for control flow).
+- Commit messages: `type: description` (feat/fix/test/docs/refactor/chore).
+- Commits after every completed task in a phase.
+- Test policy: unit tests mock/need nothing external — no network, no DAW, no
+  audio devices. `juce::UnitTest` + console runner target `TonnetzTests`.
