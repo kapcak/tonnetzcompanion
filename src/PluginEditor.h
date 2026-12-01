@@ -64,6 +64,8 @@ private:
 
     juce::ComboBox lengthCombo;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> lengthAttachment;
+    juce::ComboBox soundCombo;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> soundAttachment;
     ExportDragHandle dragHandle;
     juce::TextButton saveButton { "Save .mid..." };
 

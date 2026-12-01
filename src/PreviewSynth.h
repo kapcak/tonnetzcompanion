@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
@@ -19,9 +20,13 @@ public:
     void trigger (const std::array<int, 3>& midiNotes);
     void render (juce::AudioBuffer<float>& buffer);
 
+    // Message-thread only; read lock-free at the next voice start.
+    void setPreset (int index);
+
 private:
     static constexpr int numVoices = 8;
     static constexpr int fifoCapacity = 8;
+    static constexpr int numHarmonics = 8;
 
     struct Voice
     {
@@ -32,6 +37,7 @@ private:
         double envelope = 0.0;
         double attackIncrement = 0.0;
         double decayCoefficient = 0.0;
+        std::array<float, numHarmonics> amplitudes {};
     };
 
     void startVoice (const std::array<int, 3>& midiNotes);
@@ -39,6 +45,7 @@ private:
     double sampleRate = 44100.0;
     std::array<Voice, numVoices> voices {};
     int nextVoiceToSteal = 0;
+    std::atomic<int> presetIndex { 0 };
 
     juce::AbstractFifo fifo { fifoCapacity };
     std::array<std::array<int, 3>, fifoCapacity> pending {};

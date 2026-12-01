@@ -129,6 +129,31 @@ void TonnetzGrid::paint (juce::Graphics& g)
     const int v0 = static_cast<int> (std::floor (minV)) - 2;
     const int v1 = static_cast<int> (std::ceil (maxV)) + 2;
 
+    auto chordLabel = [] (const tonnetz::Triangle& triangle)
+    {
+        return juce::String (noteNames[tonnetz::triangleRoot (triangle)])
+               + (triangle.mode == tonnetz::Mode::Major ? "" : "m");
+    };
+
+    const bool hasCurrent = current.has_value();
+    const int currentRoot = hasCurrent ? tonnetz::triangleRoot (*current) : -1;
+    const auto currentMode = hasCurrent ? current->mode : tonnetz::Mode::Major;
+    const auto canonical = hasCurrent
+                               ? tonnetz::triangleForTriad (currentRoot, currentMode)
+                               : tonnetz::Triangle {};
+    const auto neighborTriangles = hasCurrent ? tonnetz::edgeNeighbors (canonical)
+                                              : std::array<tonnetz::Triangle, 3> {};
+
+    auto isNeighbour = [&neighborTriangles] (const tonnetz::Triangle& triangle)
+    {
+        return triangle == neighborTriangles[0]
+               || triangle == neighborTriangles[1]
+               || triangle == neighborTriangles[2];
+    };
+
+    const float labelWidth = static_cast<float> (40.0 * zoom);
+    const float labelHeight = static_cast<float> (16.0 * zoom);
+
     for (int v = v0; v <= v1; ++v)
     {
         for (int u = u0; u <= u1; ++u)
@@ -143,26 +168,44 @@ void TonnetzGrid::paint (juce::Graphics& g)
 
                 g.setColour (edgeColour);
                 g.strokePath (path, juce::PathStrokeType (1.0f));
+
+                // The lattice is periodic: highlight every occurrence of the
+                // current triad, not just the canonical cell.
+                if (hasCurrent && mode == currentMode
+                    && tonnetz::triangleRoot (triangle) == currentRoot)
+                {
+                    const bool isMajor = mode == tonnetz::Mode::Major;
+                    g.setColour (isMajor ? currentMajorFill : currentMinorFill);
+                    g.fillPath (path);
+                    g.setColour (isMajor ? currentMajorStroke : currentMinorStroke);
+                    g.strokePath (path, juce::PathStrokeType (2.0f));
+                }
+
+                // P/L/R letters have priority on the canonical neighbour cells.
+                if (zoom >= 0.55 && ! isNeighbour (triangle))
+                {
+                    const auto centre = path.getBounds().getCentre();
+                    g.setColour (juce::Colours::white.withAlpha (0.8f));
+                    g.setFont (juce::Font (juce::FontOptions (static_cast<float> (11.0 * zoom))));
+                    g.drawText (chordLabel (triangle),
+                                juce::Rectangle<float> (centre.x - labelWidth * 0.5f,
+                                                        centre.y - labelHeight * 0.5f,
+                                                        labelWidth, labelHeight),
+                                juce::Justification::centred);
+                }
             }
         }
     }
 
-    if (current.has_value())
+    if (hasCurrent)
     {
-        const bool currentIsMajor = current->mode == tonnetz::Mode::Major;
-        const auto currentPath = trianglePath (*current);
-        g.setColour (currentIsMajor ? currentMajorFill : currentMinorFill);
-        g.fillPath (currentPath);
-        g.setColour (currentIsMajor ? currentMajorStroke : currentMinorStroke);
-        g.strokePath (currentPath, juce::PathStrokeType (2.0f));
-
-        for (const auto& neighbour : tonnetz::edgeNeighbors (*current))
+        for (const auto& neighbour : neighborTriangles)
         {
             const auto path = trianglePath (neighbour);
             g.setColour (neighbourStroke);
             g.strokePath (path, juce::PathStrokeType (2.0f));
 
-            if (const auto rel = tonnetz::relation (*current, neighbour))
+            if (const auto rel = tonnetz::relation (canonical, neighbour))
             {
                 const auto centre = path.getBounds().getCentre();
                 g.setColour (juce::Colours::white);

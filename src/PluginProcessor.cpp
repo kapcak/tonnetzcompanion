@@ -2,14 +2,33 @@
 #include "PluginEditor.h"
 #include "TriadState.h"
 
+#include <cmath>
+
 TonnetzAudioProcessor::TonnetzAudioProcessor()
     : AudioProcessor (BusesProperties()
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "TonnetzCompanion", createParameterLayout())
 {
+    apvts.addParameterListener (tonnetz::previewSoundParamId, this);
+    syncPreviewSoundPreset();
 }
 
-TonnetzAudioProcessor::~TonnetzAudioProcessor() = default;
+TonnetzAudioProcessor::~TonnetzAudioProcessor()
+{
+    apvts.removeParameterListener (tonnetz::previewSoundParamId, this);
+}
+
+void TonnetzAudioProcessor::parameterChanged (const juce::String& parameterID, float newValue)
+{
+    if (parameterID == tonnetz::previewSoundParamId)
+        previewSynth.setPreset (static_cast<int> (std::lround (newValue)));
+}
+
+void TonnetzAudioProcessor::syncPreviewSoundPreset()
+{
+    if (const auto* value = apvts.getRawParameterValue (tonnetz::previewSoundParamId))
+        previewSynth.setPreset (static_cast<int> (std::lround (value->load())));
+}
 
 juce::AudioProcessorValueTreeState::ParameterLayout TonnetzAudioProcessor::createParameterLayout()
 {
@@ -20,6 +39,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout TonnetzAudioProcessor::creat
         juce::StringArray { "1/4 beat", "1/2 beat", "1 beat", "2 beats",
                             "4 beats", "8 beats", "16 beats" },
         tonnetz::defaultChordLengthIndex));
+
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        tonnetz::previewSoundParamId, "Preview Sound",
+        juce::StringArray { "Sine", "Soft Pad", "Bell", "Organ",
+                            "Pluck", "Saw", "Square", "Glass" },
+        tonnetz::defaultPreviewSoundIndex));
 
     return layout;
 }
@@ -166,6 +191,7 @@ void TonnetzAudioProcessor::setStateInformation (const void* data, int sizeInByt
 
     setViewState (tree.getProperty ("viewState"));
     apvts.replaceState (tree);
+    syncPreviewSoundPreset();
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

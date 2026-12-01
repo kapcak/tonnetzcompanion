@@ -106,6 +106,14 @@ TonnetzAudioProcessorEditor::TonnetzAudioProcessorEditor (TonnetzAudioProcessor&
     lengthCombo.setColour (juce::ComboBox::arrowColourId, juce::Colours::white);
     addAndMakeVisible (lengthCombo);
 
+    soundAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (
+        processorRef.getValueTreeState(), tonnetz::previewSoundParamId, soundCombo);
+    soundCombo.setColour (juce::ComboBox::backgroundColourId, juce::Colour (0xff2f2f2f));
+    soundCombo.setColour (juce::ComboBox::textColourId, juce::Colours::white);
+    soundCombo.setColour (juce::ComboBox::outlineColourId, juce::Colour (0xff6a6a6a));
+    soundCombo.setColour (juce::ComboBox::arrowColourId, juce::Colours::white);
+    addAndMakeVisible (soundCombo);
+
     dragHandle.makeDragUrl = [this] { return prepareDragUrl(); };
     dragHandle.makeDragImage = [this] { return makeDragImage(); };
     addAndMakeVisible (dragHandle);
@@ -299,6 +307,8 @@ void TonnetzAudioProcessorEditor::resized()
 
     auto bottomRow = controls.reduced (12, 4);
     lengthCombo.setBounds (bottomRow.removeFromLeft (110));
+    bottomRow.removeFromLeft (8);
+    soundCombo.setBounds (bottomRow.removeFromLeft (110));
     bottomRow.removeFromLeft (8);
     saveButton.setBounds (bottomRow.removeFromRight (110));
     bottomRow.removeFromRight (8);

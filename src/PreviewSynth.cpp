@@ -1,6 +1,7 @@
 #include "PreviewSynth.h"
 
 #include <cmath>
+#include <cstddef>
 
 namespace tonnetz
 {
@@ -8,9 +9,28 @@ namespace
 {
 constexpr double twoPi = juce::MathConstants<double>::twoPi;
 constexpr float voiceGain = 0.18f;
-constexpr double attackSeconds = 0.008;
-constexpr double decaySeconds = 1.2;
 constexpr double silenceLevel = 1.0e-3;
+
+struct Preset
+{
+    std::array<float, 8> harmonics;
+    double attackSeconds;
+    double decaySeconds;
+};
+
+// Harmonic weights k = 1..8. Literal table from the iteration-3 spec.
+constexpr Preset presetTable[] = {
+    { { 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f }, 0.008, 1.2 },   // Sine
+    { { 1.0f, 0.30f, 0.15f, 0.08f, 0.0f, 0.0f, 0.0f, 0.0f }, 0.060, 2.5 }, // Soft Pad
+    { { 1.0f, 0.0f, 0.50f, 0.0f, 0.25f, 0.0f, 0.12f, 0.0f }, 0.003, 1.5 },  // Bell
+    { { 1.0f, 0.60f, 0.0f, 0.40f, 0.0f, 0.0f, 0.0f, 0.20f }, 0.015, 3.0 },  // Organ
+    { { 1.0f, 0.50f, 0.33f, 0.25f, 0.20f, 0.16f, 0.14f, 0.12f }, 0.002, 0.35 }, // Pluck
+    { { 1.0f, 0.50f, 0.33f, 0.25f, 0.20f, 0.16f, 0.14f, 0.12f }, 0.005, 1.2 },  // Saw
+    { { 1.0f, 0.0f, 0.33f, 0.0f, 0.20f, 0.0f, 0.14f, 0.0f }, 0.005, 1.2 },  // Square
+    { { 1.0f, 0.0f, 0.0f, 0.50f, 0.0f, 0.0f, 0.30f, 0.0f }, 0.005, 2.0 },   // Glass
+};
+
+constexpr int numPresets = static_cast<int> (sizeof (presetTable) / sizeof (presetTable[0]));
 }
 
 void PreviewSynth::prepare (double newSampleRate)
@@ -29,6 +49,11 @@ void PreviewSynth::reset()
     nextVoiceToSteal = 0;
 }
 
+void PreviewSynth::setPreset (int index)
+{
+    presetIndex.store (juce::jlimit (0, numPresets - 1, index), std::memory_order_relaxed);
+}
+
 void PreviewSynth::trigger (const std::array<int, 3>& midiNotes)
 {
     const auto scope = fifo.write (1);
@@ -42,6 +67,13 @@ void PreviewSynth::trigger (const std::array<int, 3>& midiNotes)
 
 void PreviewSynth::startVoice (const std::array<int, 3>& midiNotes)
 {
+    const auto& preset = presetTable[juce::jlimit (0, numPresets - 1,
+                                                   presetIndex.load (std::memory_order_relaxed))];
+
+    float weightSum = 0.0f;
+    for (const float weight : preset.harmonics)
+        weightSum += weight;
+
     for (const int note : midiNotes)
     {
         int index = -1;
@@ -68,8 +100,13 @@ void PreviewSynth::startVoice (const std::array<int, 3>& midiNotes)
         voice.active = true;
         voice.inAttack = true;
         voice.phaseIncrement = twoPi * frequency / sampleRate;
-        voice.attackIncrement = 1.0 / (attackSeconds * sampleRate);
-        voice.decayCoefficient = std::pow (silenceLevel, 1.0 / (decaySeconds * sampleRate));
+        voice.attackIncrement = 1.0 / (preset.attackSeconds * sampleRate);
+        voice.decayCoefficient = std::pow (silenceLevel, 1.0 / (preset.decaySeconds * sampleRate));
+
+        // Normalise so the summed harmonics never exceed the sine level.
+        for (int k = 0; k < numHarmonics; ++k)
+            voice.amplitudes[static_cast<std::size_t> (k)] =
+                preset.harmonics[static_cast<std::size_t> (k)] / weightSum;
     }
 }
 
@@ -101,7 +138,15 @@ void PreviewSynth::render (juce::AudioBuffer<float>& buffer)
             if (! voice.active)
                 continue;
 
-            const double sines = std::sin (voice.phase) + 0.25 * std::sin (2.0 * voice.phase);
+            double sines = 0.0;
+            for (int k = 0; k < numHarmonics; ++k)
+            {
+                const float amplitude = voice.amplitudes[static_cast<std::size_t> (k)];
+
+                if (amplitude != 0.0f)
+                    sines += amplitude * std::sin (voice.phase * (k + 1));
+            }
+
             mixed += static_cast<float> (voice.envelope * sines) * voiceGain;
 
             voice.phase += voice.phaseIncrement;

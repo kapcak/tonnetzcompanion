@@ -13,9 +13,12 @@ namespace tonnetz
 {
 constexpr const char* chordLengthParamId = "chordLength";
 constexpr int defaultChordLengthIndex = 4;
+constexpr const char* previewSoundParamId = "previewSound";
+constexpr int defaultPreviewSoundIndex = 0;
 }
 
-class TonnetzAudioProcessor : public juce::AudioProcessor
+class TonnetzAudioProcessor : public juce::AudioProcessor,
+                              private juce::AudioProcessorValueTreeState::Listener
 {
 public:
     TonnetzAudioProcessor();
@@ -56,6 +59,8 @@ public:
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
+    void parameterChanged (const juce::String& parameterID, float newValue) override;
+    void syncPreviewSoundPreset();
 
     tonnetz::ChordDetector detector;
     tonnetz::PreviewSynth previewSynth;

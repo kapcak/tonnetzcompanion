@@ -47,6 +47,41 @@ public:
                 expectEquals (static_cast<int> (raw->load()), 1);
         }
 
+        beginTest ("preview sound parameter has eight choices and defaults to Sine");
+        {
+            TonnetzAudioProcessor processor;
+            auto* sound = dynamic_cast<juce::AudioParameterChoice*> (
+                processor.getValueTreeState().getParameter (tonnetz::previewSoundParamId));
+            expect (sound != nullptr);
+
+            if (sound != nullptr)
+            {
+                expectEquals (sound->choices.size(), 8);
+                expectEquals (sound->getIndex(), tonnetz::defaultPreviewSoundIndex);
+            }
+        }
+
+        beginTest ("APVTS state round-trips the preview sound choice");
+        {
+            TonnetzAudioProcessor first;
+            auto* sound = dynamic_cast<juce::AudioParameterChoice*> (
+                first.getValueTreeState().getParameter (tonnetz::previewSoundParamId));
+            expect (sound != nullptr);
+
+            if (sound != nullptr)
+                sound->setValueNotifyingHost (sound->convertTo0to1 (3.0f));
+
+            juce::MemoryBlock state;
+            first.getStateInformation (state);
+
+            TonnetzAudioProcessor second;
+            second.setStateInformation (state.getData(), static_cast<int> (state.getSize()));
+
+            if (const auto* raw = second.getValueTreeState()
+                                      .getRawParameterValue (tonnetz::previewSoundParamId))
+                expectEquals (static_cast<int> (raw->load()), 3);
+        }
+
         beginTest ("garbage state data is ignored without crashing");
         {
             TonnetzAudioProcessor processor;

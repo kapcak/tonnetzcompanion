@@ -36,8 +36,18 @@ folder points at the build dir).
 - Chord insertion: drag-and-drop of a generated .mid file from the UI. No MIDI-out
   bus in v1.
 - Chords: **major/minor triads only**. No 7ths/extensions in v1.
+- Voicing: `chordPitches()` folds every triad into **one octave** — each pitch
+  class maps to `60 + pc` (C4..B4), then sorted ascending. Used for both the
+  preview sound and the exported .mid.
 - Analysis: **live MIDI only** (note-ons/offs in `processBlock`). Plugins cannot
   read clips offline — accepted limitation.
+- Preview synth presets are selected by the APVTS choice parameter
+  `previewSound` (8 presets, default "Sine"); the processor forwards the index
+  to `PreviewSynth` atomically. Persistence comes free with APVTS.
+- Duplicate highlight: a current triad is highlighted at **every** visible
+  lattice occurrence with the same `(triangleRoot, mode)`. P/L/R neighbour
+  outlines + letters are drawn only for the canonical `triangleForTriad`; the
+  white selection stroke stays single.
 - Pure-logic modules (`ChordDetector`, `NeoRiemannian`, `MidiExport`) must stay
   free of JUCE UI/audio types (juce_core ok) and be covered by unit tests.
 - Lattice math (exact): `pitchClass(u,v) = ((7*u + 3*v) mod 12 + 12) mod 12`
