@@ -59,7 +59,8 @@ target_sources(TonnetzTests PRIVATE
     tests/NeoRiemannianTests.cpp
     tests/ChordDetectorTests.cpp
     tests/MidiExportTests.cpp
-    tests/TonnetzGridTests.cpp)
+    tests/TonnetzGridTests.cpp
+    tests/PluginProcessorStateTests.cpp)
 
 target_compile_definitions(TonnetzTests PRIVATE
     JUCE_WEB_BROWSER=0
