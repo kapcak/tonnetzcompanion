@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tonnetz — A2 Neural/Material</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Chakra Petch", "Segoe UI", sans-serif;
+    background: #0c0c0e; color: #d9dae0; line-height: 1.5;
+    -webkit-font-smoothing: antialiased; padding: 28px 20px 60px;
+  }
+  .board-head { max-width: 880px; margin: 0 auto 24px; }
+  .board-head h1 { font-size: 20px; font-weight: 600; letter-spacing: .4px; }
+  .board-head p { color: #8f93a0; font-size: 13px; margin-top: 6px; }
+  .variant { max-width: 880px; margin: 0 auto 40px; }
+  .v-label { display: flex; align-items: baseline; gap: 10px; margin: 0 2px 12px; }
+  .v-label .tag { font-size: 10px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase;
+                  padding: 4px 10px; border-radius: 99px; background: #1c1d22; color: #9aa0ff; }
+  .v-label h2 { font-size: 15px; font-weight: 600; letter-spacing: .4px; }
+  .v-label span { color: #7d8290; font-size: 12px; }
+
+  /* ============ tokens (Material-тонированные поверхности) ============ */
+  .plugin {
+    --bg: #0e0f11; --panel: #131417; --surface: #1a1c20; --hover: #22242a;
+    --hairline: #212327; --border: #2a2c31;
+    --text: #e9eaee; --muted: #787d88; --faint: #565b65;
+    --accent: #7d8bff; --accent-soft: rgba(125,139,255,.14);
+    --major: rgba(125,139,255,.12); --major-stroke: #333a5e;
+    --minor: rgba(255,255,255,.025); --minor-stroke: #24262c;
+    --cur-major: rgba(125,139,255,.40); --cur-major-stroke: #8b98ff;
+    --cur-minor: rgba(125,139,255,.26); --cur-minor-stroke: #6d79e0;
+    --neigh: #8b98ff; --node: #16171b; --node-stroke: #2b2e34;
+    background: var(--bg); color: var(--text);
+    border: 1px solid var(--hairline); border-radius: 16px; overflow: hidden;
+    user-select: none;
+  }
+
+  /* ============ titlebar ============ */
+  .titlebar { display: flex; align-items: center; justify-content: space-between;
+              padding: 14px 26px; border-bottom: 1px solid var(--hairline); }
+  .wordmark { font-size: 12px; font-weight: 700; letter-spacing: 3.5px; text-transform: uppercase; }
+  .wordmark .thin { color: var(--muted); font-weight: 400; }
+  .win-dots { display: flex; gap: 8px; }
+  .win-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--border); display: block; }
+
+  /* ============ status strip: label над значением (Neural DSP) ============ */
+  .status { display: flex; gap: 56px; padding: 22px 26px 6px; }
+  .stat .micro { font-size: 9px; font-weight: 600; letter-spacing: 1.8px; text-transform: uppercase;
+                 color: var(--faint); margin-bottom: 3px; }
+  .stat .value { font-size: 16px; font-weight: 600; letter-spacing: .6px; }
+  .stat .value .unit { font-size: 11px; color: var(--muted); font-weight: 400; letter-spacing: .5px; }
+  .stat.current .value { color: var(--accent); }
+
+  /* ============ controls: группы с хайрлайн-разделителями ============ */
+  .controls { display: flex; flex-wrap: wrap; align-items: stretch; gap: 14px 0;
+              padding: 20px 26px 24px; }
+  .group { display: flex; flex-direction: column; gap: 9px; padding: 0 26px; }
+  .group:first-child { padding-left: 0; }
+  .group + .group { border-left: 1px solid var(--hairline); }
+  .group .micro { font-size: 9px; font-weight: 600; letter-spacing: 1.8px; text-transform: uppercase;
+                  color: var(--faint); }
+  .combo { display: flex; align-items: center; justify-content: space-between; gap: 14px;
+           min-width: 128px; padding: 10px 14px; border-radius: 10px;
+           background: var(--surface); border: 1px solid var(--hairline);
+           font-size: 13px; cursor: pointer; position: relative; overflow: hidden;
+           transition: border-color .18s; }
+  .combo::after { content: ""; position: absolute; inset: 0; background: var(--text);
+                  opacity: 0; transition: opacity .18s; pointer-events: none; }
+  .combo:hover { border-color: var(--border); }
+  .combo:hover::after { opacity: .055; }
+  .combo .chev { color: var(--muted); font-size: 10px; }
+  .drag-handle { display: flex; flex-direction: column; gap: 9px; justify-content: flex-start;
+                 min-width: 136px; padding: 10px 16px; border-radius: 10px;
+                 border: 1px dashed var(--border); color: var(--muted);
+                 font-size: 12.5px; letter-spacing: .4px; cursor: grab;
+                 transition: border-color .18s, color .18s; text-align: center; }
+  .drag-handle:hover { border-color: var(--accent); color: var(--text); }
+  .drag-handle .micro { letter-spacing: 1.8px; }
+  .btn { display: flex; flex-direction: column; gap: 9px; align-items: center;
+         padding: 10px 18px; border-radius: 10px;
+         background: var(--surface); border: 1px solid var(--hairline);
+         color: var(--text); font-family: inherit; font-size: 12.5px; letter-spacing: .4px;
+         cursor: pointer; position: relative; overflow: hidden; transition: border-color .18s; }
+  .btn::after { content: ""; position: absolute; inset: 0; background: var(--accent);
+                opacity: 0; transition: opacity .18s; }
+  .btn:hover { border-color: var(--border); }
+  .btn:hover::after { opacity: .10; }
+  .btn .micro { letter-spacing: 1.8px; }
+
+  /* ============ grid ============ */
+  .grid-wrap { padding: 0 12px 16px; }
+  svg.grid { display: block; width: 100%; height: auto; }
+  .tri { cursor: pointer; transition: filter .15s; stroke-width: 1; }
+  .tri:hover { filter: brightness(1.5); }
+  .tri.major { fill: var(--major); stroke: var(--major-stroke); }
+  .tri.minor { fill: var(--minor); stroke: var(--minor-stroke); }
+  .tri.current { stroke-width: 2.2; }
+  .tri.current.major { fill: var(--cur-major); stroke: var(--cur-major-stroke);
+                       filter: drop-shadow(0 2px 14px rgba(125,139,255,.22)); }
+  .tri.current.minor { fill: var(--cur-minor); stroke: var(--cur-minor-stroke);
+                       filter: drop-shadow(0 2px 14px rgba(125,139,255,.18)); }
+  .tri.selected { stroke: #ffffff; stroke-width: 2.4; }
+  .tri.neighbor { stroke: var(--neigh); stroke-width: 1.8; stroke-opacity: .75; }
+  .node { fill: var(--node); stroke: var(--node-stroke); stroke-width: 1; }
+  .nlabel { fill: #c9ccd4; font-family: "Chakra Petch", sans-serif; font-size: 10.5px;
+            font-weight: 600; text-anchor: middle; dominant-baseline: central;
+            pointer-events: none; letter-spacing: .5px; }
+  .clabel { fill: var(--muted); font-family: "Chakra Petch", sans-serif; font-size: 9.5px;
+            font-weight: 500; text-anchor: middle; dominant-baseline: central;
+            pointer-events: none; letter-spacing: .8px; }
+  .plabel { fill: var(--neigh); font-family: "Chakra Petch", sans-serif; font-size: 11px;
+            font-weight: 700; text-anchor: middle; dominant-baseline: central;
+            pointer-events: none; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
+
+  .toast { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%);
+           background: var(--surface); border: 1px solid var(--accent); color: var(--text);
+           font-size: 11.5px; letter-spacing: .6px; padding: 8px 16px; border-radius: 10px;
+           opacity: 0; transition: opacity .25s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+
+  /* ============ detail strip ============ */
+  .detail { max-width: 880px; margin: 14px auto 0; }
+  .detail .cap { font-size: 10px; letter-spacing: 1.6px; text-transform: uppercase;
+                 color: var(--faint); margin: 0 2px 10px; }
+  .detail-card { border: 1px solid var(--hairline); border-radius: 14px; background: var(--bg);
+                 padding: 20px 24px; display: flex; gap: 0; transform: scale(1); }
+</style>
+</head>
+<body>
+
+<div class="board-head">
+  <h1>A2 — Минимал-флэт × Neural DSP × Material</h1>
+  <p>Итерация варианта A: почти чёрные тонированные поверхности (Material state-layers при
+     наведении), микро-лейблы КАПСОМ с трекингом над каждой группой, тонкие вертикальные
+     разделители как в Neural DSP, больше воздуха между элементами, шрифт Chakra Petch
+     (hi-tech, но читаемый). Клик по треугольнику — выделение, по комбо — смена значения.</p>
+</div>
+
+<div class="variant">
+  <div class="v-label"><span class="tag">A2</span><h2>Neural/Material refinement</h2>
+    <span>тонированные поверхности · hairline-разделители · Chakra Petch</span></div>
+
+  <div class="plugin" id="pA2" style="position:relative">
+    <div class="titlebar">
+      <div class="wordmark">Tonnetz <span class="thin">Companion</span></div>
+      <div class="win-dots"><i></i><i></i><i></i></div>
+    </div>
+
+    <div class="status">
+      <div class="stat"><div class="micro">Selected</div>
+        <div class="value"><span class="sel-text">G major</span></div></div>
+      <div class="stat current"><div class="micro">Current</div>
+        <div class="value">C major <span class="unit">· live</span></div></div>
+    </div>
+
+    <div class="controls">
+      <div class="group">
+        <div class="micro">Length</div>
+        <div class="combo" data-items="1/4 beat|1/2 beat|1 beat|2 beats|4 beats|8 beats|16 beats" data-idx="4">
+          <span class="val">4 beats</span><span class="chev">▾</span></div>
+      </div>
+      <div class="group">
+        <div class="micro">Sound</div>
+        <div class="combo" data-items="Sine|Soft Pad|Bell|Organ|Pluck|Saw|Square|Glass" data-idx="0">
+          <span class="val">Sine</span><span class="chev">▾</span></div>
+      </div>
+      <div class="group">
+        <div class="micro">Export</div>
+        <div class="drag-handle"><span class="micro">⤳ Drag</span><span>to DAW</span></div>
+      </div>
+      <div class="group">
+        <div class="micro">File</div>
+        <button class="btn"><span class="micro">Save</span><span>.mid…</span></button>
+      </div>
+    </div>
+
+    <div class="grid-wrap"><svg class="grid" viewBox="0 0 800 400"></svg></div>
+    <div class="toast">Сохранено: Cmaj_4b.mid</div>
+  </div>
+</div>
+
+<div class="detail">
+  <div class="cap">Деталь панели управления (как в референсе Neural DSP)</div>
+  <div class="detail-card">
+    <div class="controls" style="width:100%; padding:0">
+      <div class="group">
+        <div class="micro">Length</div>
+        <div class="combo" data-items="1/4 beat|1/2 beat|1 beat|2 beats|4 beats|8 beats|16 beats" data-idx="4">
+          <span class="val">4 beats</span><span class="chev">▾</span></div>
+      </div>
+      <div class="group">
+        <div class="micro">Sound</div>
+        <div class="combo" data-items="Sine|Soft Pad|Bell|Organ|Pluck|Saw|Square|Glass" data-idx="2">
+          <span class="val">Bell</span><span class="chev">▾</span></div>
+      </div>
+      <div class="group">
+        <div class="micro">Export</div>
+        <div class="drag-handle"><span class="micro">⤳ Drag</span><span>to DAW</span></div>
+      </div>
+      <div class="group">
+        <div class="micro">File</div>
+        <button class="btn"><span class="micro">Save</span><span>.mid…</span></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const NOTES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const pc = (u, r) => (((7*u - 3*r) % 12) + 12) % 12;
+const rootOf = (u, r, mode) => mode === "minor" ? pc(u, r) : (pc(u, r) + 3) % 12;
+const chordText = (root, mode) => mode === "major" ? NOTES[root] : NOTES[root] + "m";
+const chordLong = (root, mode) => mode === "major" ? NOTES[root] + " major" : NOTES[root] + " minor";
+const relationOf = (aR, aM, bR, bM) => {
+  if (aM === bM) return null;
+  const d = (bR - aR + 12) % 12;
+  return aM === "major" ? ({0:"P",4:"L",9:"R"}[d] || null) : ({0:"P",3:"R",8:"L"}[d] || null);
+};
+
+const U = 9, R = 6, cell = 56, rowH = 48.5;
+const N = (u, r) => [60 + (u - 0.5*r + 3)*cell, 46 + r*rowH];
+const SVGNS = "http://www.w3.org/2000/svg";
+const triPts = t => t.pts.map(p => N(p[0], p[1]).join(",")).join(" ");
+
+function buildGrid(svg) {
+  const tris = [];
+  for (let r = 1; r <= R; r++) for (let u = 0; u <= U; u++) {
+    tris.push({ u, r, mode: "minor",  pts: [[u,r],[u+1,r],[u,r-1]] });
+    tris.push({ u, r, mode: "major",  pts: [[u+1,r],[u,r-1],[u+1,r-1]] });
+  }
+  for (const t of tris) { t.root = rootOf(t.u, t.r, t.mode); t.id = `${t.mode}-${t.u}-${t.r}`; }
+  const byId = Object.fromEntries(tris.map(t => [t.id, t]));
+  const neighbors = t => t.mode === "minor"
+    ? [["major",t.u,t.r+1],["major",t.u-1,t.r],["major",t.u,t.r]]
+    : [["minor",t.u,t.r],["minor",t.u+1,t.r],["minor",t.u,t.r-1]];
+
+  const g = document.createElementNS(SVGNS, "g");
+  for (const t of tris) {
+    const p = document.createElementNS(SVGNS, "polygon");
+    p.setAttribute("points", triPts(t));
+    p.setAttribute("class", `tri ${t.mode}`);
+    p.dataset.id = t.id; g.appendChild(p); t.el = p;
+  }
+  for (const t of tris) {
+    const c = t.pts.reduce((a, q) => [a[0] + N(q[0], q[1])[0]/3, a[1] + N(q[0], q[1])[1]/3], [0, 0]);
+    const txt = document.createElementNS(SVGNS, "text");
+    txt.setAttribute("x", c[0]); txt.setAttribute("y", c[1]);
+    txt.setAttribute("class", "clabel"); txt.textContent = chordText(t.root, t.mode);
+    g.appendChild(txt); t.label = txt;
+  }
+  for (let r = 0; r <= R; r++) for (let u = 0; u <= U + 1; u++) {
+    const [x, y] = N(u, r);
+    const circ = document.createElementNS(SVGNS, "circle");
+    circ.setAttribute("cx", x); circ.setAttribute("cy", y); circ.setAttribute("r", 11);
+    circ.setAttribute("class", "node"); g.appendChild(circ);
+    const txt = document.createElementNS(SVGNS, "text");
+    txt.setAttribute("x", x); txt.setAttribute("y", y);
+    txt.setAttribute("class", "nlabel"); txt.textContent = NOTES[pc(u, r)];
+    g.appendChild(txt);
+  }
+  svg.appendChild(g);
+
+  for (const t of tris)
+    if (t.root === 0 && t.mode === "major") t.el.classList.add("current");
+
+  const canonical = tris.find(t => t.root === 0 && t.mode === "major");
+  for (const [m, u, r] of neighbors(canonical)) {
+    const nb = byId[`${m}-${u}-${r}`]; if (!nb) continue;
+    nb.el.classList.add("neighbor");
+    nb.label.remove();
+    const c = nb.pts.reduce((a, q) => [a[0] + N(q[0], q[1])[0]/3, a[1] + N(q[0], q[1])[1]/3], [0, 0]);
+    const txt = document.createElementNS(SVGNS, "text");
+    txt.setAttribute("x", c[0]); txt.setAttribute("y", c[1]);
+    txt.setAttribute("class", "plabel");
+    txt.textContent = relationOf(0, "major", nb.root, nb.mode) || "";
+    g.appendChild(txt);
+  }
+  return { tris };
+}
+
+document.querySelectorAll(".plugin").forEach(plugin => {
+  const svg = plugin.querySelector("svg.grid");
+  if (!svg) return;
+  const { tris } = buildGrid(svg);
+  const selText = plugin.querySelector(".sel-text");
+  const select = t => {
+    plugin.querySelectorAll(".tri.selected").forEach(e => e.classList.remove("selected"));
+    t.el.classList.add("selected");
+    selText.textContent = chordLong(t.root, t.mode);
+  };
+  select(tris.find(t => t.root === 7 && t.mode === "major"));
+  svg.addEventListener("click", e => {
+    const t = tris.find(t => t.id === e.target.dataset?.id);
+    if (t) select(t);
+  });
+});
+
+document.querySelectorAll(".combo").forEach(cb => {
+  const items = cb.dataset.items.split("|");
+  cb.addEventListener("click", () => {
+    const i = (parseInt(cb.dataset.idx) + 1) % items.length;
+    cb.dataset.idx = i;
+    cb.querySelector(".val").textContent = items[i];
+  });
+});
+
+const toast = document.querySelector("#pA2 .toast");
+document.querySelector("#pA2 .btn").addEventListener("click", () => {
+  toast.classList.add("show");
+  setTimeout(() => toast.classList.remove("show"), 1600);
+});
+</script>
+</body>
+</html>
