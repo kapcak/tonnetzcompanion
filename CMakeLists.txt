@@ -1,0 +1,57 @@
+cmake_minimum_required(VERSION 3.22)
+
+project(TonnetzPlugin VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+include(FetchContent)
+
+FetchContent_Declare(
+    JUCE
+    GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
+    GIT_TAG 8.0.10
+    GIT_SHALLOW TRUE)
+FetchContent_MakeAvailable(JUCE)
+
+juce_add_plugin(TonnetzPlugin
+    PRODUCT_NAME "Tonnetz Companion"
+    COMPANY_NAME "kapbi"
+    PLUGIN_MANUFACTURER_CODE Kpbi
+    PLUGIN_CODE Tnzc
+    FORMATS VST3 Standalone
+    IS_SYNTH TRUE
+    NEEDS_MIDI_INPUT TRUE
+    NEEDS_MIDI_OUTPUT FALSE
+    COPY_PLUGIN_AFTER_BUILD FALSE)
+
+target_sources(TonnetzPlugin PRIVATE
+    src/PluginProcessor.cpp
+    src/PluginEditor.cpp)
+
+target_include_directories(TonnetzPlugin PRIVATE src)
+
+target_compile_definitions(TonnetzPlugin PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+    JUCE_VST3_CAN_REPLACE_VST2=0)
+
+target_link_libraries(TonnetzPlugin PRIVATE
+    juce::juce_audio_utils
+    juce::juce_recommended_config_flags
+    juce::juce_recommended_lto_flags
+    juce::juce_recommended_warning_flags)
+
+juce_add_console_app(TonnetzTests PRODUCT_NAME "TonnetzTests")
+
+target_sources(TonnetzTests PRIVATE
+    tests/TestMain.cpp)
+
+target_compile_definitions(TonnetzTests PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0)
+
+target_link_libraries(TonnetzTests PRIVATE
+    juce::juce_core
+    juce::juce_recommended_config_flags
+    juce::juce_recommended_warning_flags)
