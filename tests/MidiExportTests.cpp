@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <cstring>
 #include <vector>
 
 #include "MidiExport.h"
@@ -152,6 +153,37 @@ public:
                 expectEquals (e.velocity, 0);
                 expectEquals (absolute, ticks);
             }
+        }
+
+        beginTest ("chord pitches for all roots and modes");
+        for (int root = 0; root < 12; ++root)
+        {
+            for (const auto mode : { tonnetz::Mode::Major, tonnetz::Mode::Minor })
+            {
+                const auto triangle = tonnetz::triangleForTriad (root, mode);
+                const auto pitches = tonnetz::chordPitches (triangle);
+
+                expectEquals (pitches[0], 48 + root);
+                expectEquals (pitches[1] - pitches[0], mode == tonnetz::Mode::Major ? 4 : 3);
+                expectEquals (pitches[2] - pitches[0], 7);
+                expect (pitches[0] < pitches[1] && pitches[1] < pitches[2]);
+            }
+        }
+
+        beginTest ("writeChordSmfFile writes the exact SMF bytes");
+        {
+            const auto expected = tonnetz::buildChordSmf ({ 60, 64, 67 }, 4.0);
+            const auto file = juce::File::getCurrentWorkingDirectory().getChildFile ("test_chord.mid");
+
+            file.deleteFile();
+            expect (tonnetz::writeChordSmfFile (file, expected));
+
+            juce::MemoryBlock loaded;
+            expect (file.loadFileAsData (loaded));
+            expectEquals (static_cast<int> (loaded.getSize()), static_cast<int> (expected.size()));
+            expect (std::memcmp (loaded.getData(), expected.data(), expected.size()) == 0);
+
+            file.deleteFile();
         }
     }
 };
