@@ -52,6 +52,98 @@ juce::Font historyFont()
 {
     return tonnetz::theme::fontFor (tonnetz::theme::Weight::Medium, 10.5f);
 }
+
+constexpr int helpPanelWidth = 560;
+constexpr int helpPanelHeight = 440;
+constexpr int helpPadding = 26;
+constexpr int helpHeaderHeight = 40;
+
+const char* const helpText =
+    "TONNETZ GRID\n"
+    "  Up triangles = minor chords (blue), down = major (orange).\n"
+    "  Nodes are notes; rows move by fifths, diagonals by thirds.\n"
+    "  Click a triangle: selects it and plays a preview sound.\n"
+    "\n"
+    "STATUS\n"
+    "  SELECTED - the last clicked chord (also the export source).\n"
+    "  CURRENT - the chord detected from live MIDI on the track.\n"
+    "\n"
+    "PROGRESSION\n"
+    "  Chord history and transformation tokens (32 each). Clicks and\n"
+    "  live MIDI both feed it. Undo steps back; Reset clears.\n"
+    "  Scroll with the mouse wheel; \">> N new\" jumps to the newest.\n"
+    "\n"
+    "PRESET / ROOT\n"
+    "  Famous progressions (pop, film, games, J-pop). ROOT picks the\n"
+    "  key; choosing a preset fills the progression and highlights\n"
+    "  the path with arrows on the grid.\n"
+    "\n"
+    "TRANSPORT / LENGTH / SOUND\n"
+    "  Play loops the progression through the preview synth at the\n"
+    "  host tempo; LENGTH is the chord duration (beats), SOUND is\n"
+    "  the preview timbre (8 presets).\n"
+    "\n"
+    "EXPORT / FILE\n"
+    "  Drag the handle to drop the selected chord as a .mid clip\n"
+    "  into the DAW, or use SAVE to write a .mid file.\n";
+
+std::vector<juce::String> splitHelpLines (const juce::String& text)
+{
+    std::vector<juce::String> lines;
+    juce::String current;
+
+    for (int i = 0; i < text.length(); ++i)
+    {
+        const auto c = text[i];
+
+        if (c == '\n')
+        {
+            lines.push_back (current);
+            current.clear();
+        }
+        else
+        {
+            current += c;
+        }
+    }
+
+    if (current.isNotEmpty())
+        lines.push_back (current);
+
+    return lines;
+}
+
+std::vector<juce::String> wrapHelpLine (const juce::String& text, const juce::Font& font,
+                                        float tracking, float maxWidth)
+{
+    juce::StringArray words;
+    words.addTokens (text, " ", "");
+    words.removeEmptyStrings();
+
+    std::vector<juce::String> lines;
+    juce::String current;
+
+    for (const auto& word : words)
+    {
+        const auto candidate = current.isEmpty() ? word : current + " " + word;
+
+        if (current.isNotEmpty()
+            && tonnetz::theme::trackedWidth (candidate, font, tracking) > maxWidth)
+        {
+            lines.push_back (current);
+            current = word;
+        }
+        else
+        {
+            current = candidate;
+        }
+    }
+
+    if (current.isNotEmpty())
+        lines.push_back (current);
+
+    return lines;
+}
 }
 
 juce::Rectangle<float> HistoryField::valuesView() const
@@ -326,6 +418,21 @@ void HistoryField::paint (juce::Graphics& g)
     }
 }
 
+void MicroButton::paintButton (juce::Graphics& g, bool shouldDrawButtonAsHighlighted,
+                               bool shouldDrawButtonAsDown)
+{
+    getLookAndFeel().drawButtonBackground (g, *this, findColour (juce::TextButton::buttonColourId),
+                                           shouldDrawButtonAsHighlighted,
+                                           shouldDrawButtonAsDown);
+
+    tonnetz::theme::drawTracked (
+        g, getButtonText(),
+        tonnetz::theme::fontFor (tonnetz::theme::Weight::SemiBold, 9.0f),
+        isEnabled() ? tonnetz::theme::faint : tonnetz::theme::muted,
+        tonnetz::theme::trackingMicro, getLocalBounds().toFloat(),
+        juce::Justification::centred);
+}
+
 TonnetzLookAndFeel::TonnetzLookAndFeel()
 {
     setColourScheme (getDarkColourScheme());
@@ -528,6 +635,131 @@ void ExportDragHandle::mouseExit (const juce::MouseEvent&)
     repaint();
 }
 
+HelpOverlay::XButton::XButton() : juce::Button ("close")
+{
+}
+
+void HelpOverlay::XButton::paintButton (juce::Graphics& g, bool over, bool)
+{
+    const auto cross = getLocalBounds().toFloat().reduced (9.0f);
+    g.setColour (over ? tonnetz::theme::text : tonnetz::theme::muted);
+    g.drawLine (cross.getX(), cross.getY(), cross.getRight(), cross.getBottom(), 1.6f);
+    g.drawLine (cross.getRight(), cross.getY(), cross.getX(), cross.getBottom(), 1.6f);
+}
+
+void HelpOverlay::Body::paint (juce::Graphics& g)
+{
+    const auto headingFont = tonnetz::theme::fontFor (tonnetz::theme::Weight::SemiBold, 9.0f);
+    const auto bodyFont = tonnetz::theme::fontFor (tonnetz::theme::Weight::Medium, 11.5f);
+
+    for (const auto& item : items)
+    {
+        const juce::Rectangle<float> area { 0.0f, item.top,
+                                            static_cast<float> (getWidth()), item.height };
+
+        if (item.heading)
+            tonnetz::theme::drawTracked (g, item.text, headingFont, tonnetz::theme::faint,
+                                         tonnetz::theme::trackingMicro, area,
+                                         juce::Justification::centredLeft);
+        else
+            tonnetz::theme::drawTracked (g, item.text, bodyFont, tonnetz::theme::text, 0.3f,
+                                         area, juce::Justification::centredLeft);
+    }
+}
+
+HelpOverlay::HelpOverlay()
+{
+    viewport.setScrollBarsShown (true, false);
+    viewport.setColour (juce::ScrollBar::backgroundColourId, juce::Colours::transparentBlack);
+    viewport.setColour (juce::ScrollBar::thumbColourId, tonnetz::theme::border);
+    viewport.setViewedComponent (&body, false);
+    addAndMakeVisible (viewport);
+
+    addAndMakeVisible (closeButton);
+    closeButton.onClick = [this]
+    {
+        if (onClose != nullptr)
+            onClose();
+    };
+}
+
+void HelpOverlay::paint (juce::Graphics& g)
+{
+    for (int i = 6; i >= 1; --i)
+    {
+        g.setColour (juce::Colours::black.withAlpha (0.05f));
+        g.fillRoundedRectangle (panelArea.toFloat().expanded (static_cast<float> (i)),
+                                12.0f + static_cast<float> (i));
+    }
+
+    g.setColour (tonnetz::theme::surface.withAlpha (0.97f));
+    g.fillRoundedRectangle (panelArea.toFloat(), 12.0f);
+    g.setColour (tonnetz::theme::hairline);
+    g.drawRoundedRectangle (panelArea.toFloat().reduced (0.5f), 12.0f, 1.0f);
+
+    const auto inner = panelArea.reduced (helpPadding);
+    const auto header = inner.withHeight (helpHeaderHeight);
+
+    tonnetz::theme::drawTracked (g, "TONNETZ COMPANION - QUICK HELP",
+                                 tonnetz::theme::fontFor (tonnetz::theme::Weight::SemiBold, 9.0f),
+                                 tonnetz::theme::faint, tonnetz::theme::trackingMicro,
+                                 header.withTrimmedRight (40).toFloat(),
+                                 juce::Justification::centredLeft);
+
+    g.setColour (tonnetz::theme::hairline);
+    g.fillRect (inner.getX(), header.getBottom(), inner.getWidth(), 1);
+}
+
+void HelpOverlay::resized()
+{
+    const auto area = getLocalBounds();
+    const int width = juce::jmin (helpPanelWidth, area.getWidth() - 32);
+    const int height = juce::jmin (helpPanelHeight, area.getHeight() - 32);
+    panelArea = juce::Rectangle<int> (juce::jmax (200, width), juce::jmax (160, height))
+                    .withCentre (area.getCentre());
+
+    auto inner = panelArea.reduced (helpPadding);
+    auto header = inner.removeFromTop (helpHeaderHeight);
+    closeButton.setBounds (header.removeFromRight (28).withSizeKeepingCentre (28, 28));
+
+    inner.removeFromTop (8);
+    viewport.setBounds (inner);
+
+    body.items.clear();
+
+    const int bodyWidth = juce::jmax (100, viewport.getWidth());
+    const auto bodyFont = tonnetz::theme::fontFor (tonnetz::theme::Weight::Medium, 11.5f);
+    const auto maxWidth = static_cast<float> (bodyWidth - 16);
+    float y = 0.0f;
+
+    for (const auto& line : splitHelpLines (juce::String::fromUTF8 (helpText)))
+    {
+        if (line.isEmpty())
+        {
+            y += 10.0f;
+            continue;
+        }
+
+        if (line.startsWith ("  "))
+        {
+            for (const auto& wrapped : wrapHelpLine (line.substring (2), bodyFont, 0.3f,
+                                                     maxWidth))
+            {
+                body.items.push_back ({ wrapped, false, y, 16.0f });
+                y += 16.0f;
+            }
+        }
+        else
+        {
+            body.items.push_back ({ line, true, y, 22.0f });
+            y += 22.0f;
+        }
+    }
+
+    body.contentHeight = static_cast<int> (std::ceil (y));
+    body.setSize (bodyWidth, body.contentHeight);
+}
+
 TonnetzAudioProcessorEditor::TonnetzAudioProcessorEditor (TonnetzAudioProcessor& p)
     : AudioProcessorEditor (&p), processorRef (p)
 {
@@ -535,6 +767,7 @@ TonnetzAudioProcessorEditor::TonnetzAudioProcessorEditor (TonnetzAudioProcessor&
     setSize (900, 700);
     setResizable (true, true);
     setResizeLimits (700, 520, 1600, 1000);
+    setWantsKeyboardFocus (true);
 
     setLookAndFeel (&lookAndFeel);
 
@@ -631,6 +864,20 @@ TonnetzAudioProcessorEditor::TonnetzAudioProcessorEditor (TonnetzAudioProcessor&
     saveButton.onClick = [this] { saveChord(); };
     addAndMakeVisible (saveButton);
 
+    helpButton.setButtonText (juce::String::fromUTF8 ("HELP"));
+    helpButton.onClick = [this]
+    {
+        helpOpen = ! helpOpen;
+        helpOverlay.setVisible (helpOpen);
+
+        if (helpOpen)
+        {
+            helpOverlay.toFront (false);
+            grabKeyboardFocus();
+        }
+    };
+    addAndMakeVisible (helpButton);
+
     addAndMakeVisible (chordsField);
     addAndMakeVisible (transformsField);
 
@@ -670,6 +917,13 @@ TonnetzAudioProcessorEditor::TonnetzAudioProcessorEditor (TonnetzAudioProcessor&
     addAndMakeVisible (grid);
 
     grid.setViewState (processorRef.getViewState());
+
+    helpOverlay.onClose = [this]
+    {
+        helpOpen = false;
+        helpOverlay.setVisible (false);
+    };
+    addChildComponent (helpOverlay);
 
     if (const auto selected = grid.getSelected())
         selectedText = chordName (*selected);
@@ -1060,6 +1314,18 @@ void TonnetzAudioProcessorEditor::refreshProgressionUi (bool appended)
     updateProgressionControls();
 }
 
+bool TonnetzAudioProcessorEditor::keyPressed (const juce::KeyPress& key)
+{
+    if (helpOpen && key == juce::KeyPress::escapeKey)
+    {
+        helpOpen = false;
+        helpOverlay.setVisible (false);
+        return true;
+    }
+
+    return false;
+}
+
 void TonnetzAudioProcessorEditor::paint (juce::Graphics& g)
 {
     g.fillAll (tonnetz::theme::bg);
@@ -1128,6 +1394,12 @@ void TonnetzAudioProcessorEditor::paint (juce::Graphics& g)
 
 void TonnetzAudioProcessorEditor::resized()
 {
+    const int helpY = juce::roundToInt ((tonnetz::theme::titleBarHeight - 26.0f) * 0.5f);
+    const int helpRight = getWidth() - tonnetz::theme::sidePadding - 44 - 12;
+    helpButton.setBounds (helpRight - 64, helpY, 64, 26);
+    helpOverlay.setBounds (getLocalBounds().withTrimmedTop (
+        juce::roundToInt (tonnetz::theme::titleBarHeight)));
+
     auto area = getLocalBounds();
     area.removeFromTop (juce::roundToInt (tonnetz::theme::titleBarHeight));
 

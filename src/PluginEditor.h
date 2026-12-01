@@ -10,6 +10,7 @@
 #include "PluginProcessor.h"
 #include "Progression.h"
 #include "TonnetzGrid.h"
+#include "UiTheme.h"
 
 class TonnetzLookAndFeel : public juce::LookAndFeel_V4
 {
@@ -45,6 +46,15 @@ public:
         juce::ComboBox::mouseExit (event);
         repaint();
     }
+};
+
+class MicroButton : public juce::TextButton
+{
+public:
+    using juce::TextButton::TextButton;
+
+    void paintButton (juce::Graphics&, bool shouldDrawButtonAsHighlighted,
+                      bool shouldDrawButtonAsDown) override;
 };
 
 class ExportDragHandle : public juce::Component
@@ -106,6 +116,46 @@ private:
     int newCount = 0;
 };
 
+class HelpOverlay : public juce::Component
+{
+public:
+    HelpOverlay();
+
+    std::function<void()> onClose;
+
+    void paint (juce::Graphics&) override;
+    void resized() override;
+
+private:
+    struct Body : public juce::Component
+    {
+        struct Item
+        {
+            juce::String text;
+            bool heading = false;
+            float top = 0.0f;
+            float height = 0.0f;
+        };
+
+        void paint (juce::Graphics&) override;
+
+        std::vector<Item> items;
+        int contentHeight = 0;
+    };
+
+    class XButton : public juce::Button
+    {
+    public:
+        XButton();
+        void paintButton (juce::Graphics&, bool, bool) override;
+    };
+
+    Body body;
+    juce::Viewport viewport;
+    XButton closeButton;
+    juce::Rectangle<int> panelArea;
+};
+
 class TonnetzAudioProcessorEditor : public juce::AudioProcessorEditor,
                                     private juce::Timer,
                                     public juce::DragAndDropContainer
@@ -116,6 +166,7 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    bool keyPressed (const juce::KeyPress&) override;
 
     bool shouldDropFilesWhenDraggedExternally (const juce::DragAndDropTarget::SourceDetails&,
                                                juce::StringArray& files,
@@ -169,6 +220,9 @@ private:
     ExportDragHandle dragHandle;
     juce::TextButton saveButton;
     juce::TextButton transportButton;
+    MicroButton helpButton;
+    HelpOverlay helpOverlay;
+    bool helpOpen = false;
 
     HistoryField chordsField;
     HistoryField transformsField;

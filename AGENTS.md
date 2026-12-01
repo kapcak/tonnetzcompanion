@@ -104,6 +104,8 @@ folder points at the build dir).
   stopped state starts at step 0. Reset, Undo, preset fill, or any new step push
   stops playback and clears the playhead (no hot-swap). Closing the editor window
   stops playback (accepted limitation).
+- A HELP button in the title bar toggles a centered ASCII-only quick-reference
+  overlay (HelpOverlay in `src/PluginEditor.h`); Esc, the X, or HELP closes it.
 - Cross-platform code only in shared modules (macOS/AU port is planned later).
   No Win32 API outside an explicitly named `*_Win32` file.
 
