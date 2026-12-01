@@ -244,20 +244,18 @@ void TonnetzGrid::setViewState (const juce::var& state)
         offset = { static_cast<float> (object->getProperty ("offsetX")),
                    static_cast<float> (object->getProperty ("offsetY")) };
 
-    selected = std::nullopt;
     if (object->hasProperty ("selectedU") && object->hasProperty ("selectedV"))
-        selected = tonnetz::Triangle {
+        selectSilently (tonnetz::Triangle {
             static_cast<int> (object->getProperty ("selectedU")),
             static_cast<int> (object->getProperty ("selectedV")),
             object->getProperty ("selectedMode").toString() == "minor"
                 ? tonnetz::Mode::Minor
-                : tonnetz::Mode::Major };
+                : tonnetz::Mode::Major });
+    else
+        selected = std::nullopt;
 
     centred = true;
     repaint();
-
-    if (selected.has_value() && onSelectionChanged)
-        onSelectionChanged (*selected);
 }
 
 void TonnetzGrid::select (const tonnetz::Triangle& triangle)
@@ -270,6 +268,12 @@ void TonnetzGrid::select (const tonnetz::Triangle& triangle)
 
     if (onViewChanged)
         onViewChanged();
+}
+
+void TonnetzGrid::selectSilently (const tonnetz::Triangle& triangle)
+{
+    selected = triangle;
+    repaint();
 }
 
 void TonnetzGrid::mouseDown (const juce::MouseEvent& event)

@@ -36,6 +36,7 @@ private:
     juce::Point<float> latticeToLocal (double u, double v) const;
     tonnetz::Triangle triangleAtPixel (juce::Point<float>) const;
     void select (const tonnetz::Triangle&);
+    void selectSilently (const tonnetz::Triangle&);
 
     double zoom = 1.0;
     juce::Point<float> offset { 0.0f, 0.0f };

@@ -126,6 +126,9 @@ TonnetzAudioProcessorEditor::TonnetzAudioProcessorEditor (TonnetzAudioProcessor&
 
     grid.setViewState (processorRef.getViewState());
 
+    if (const auto selected = grid.getSelected())
+        selectedLabel.setText ("Selected: " + chordName (*selected), juce::dontSendNotification);
+
     updateExportControls();
 
     startTimerHz (30);
