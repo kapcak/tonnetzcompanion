@@ -1,9 +1,11 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(TonnetzPlugin VERSION 0.1.0 LANGUAGES CXX)
+project(TonnetzPlugin VERSION 0.5.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 include(FetchContent)
 
@@ -31,6 +33,7 @@ juce_add_binary_data(TonnetzUIFonts
         assets/fonts/ChakraPetch-Bold.ttf)
 
 juce_add_plugin(TonnetzPlugin
+    VERSION 0.5.0
     PRODUCT_NAME "Tonnetz Companion"
     COMPANY_NAME "kapbi"
     PLUGIN_MANUFACTURER_CODE Kpbi
