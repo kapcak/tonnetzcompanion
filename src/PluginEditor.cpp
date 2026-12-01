@@ -4,6 +4,7 @@
 
 #include "MidiExport.h"
 #include "TriadState.h"
+#include "UiHelpers.h"
 
 namespace
 {
@@ -98,6 +99,12 @@ TonnetzAudioProcessorEditor::TonnetzAudioProcessorEditor (TonnetzAudioProcessor&
     currentLabel.setJustificationType (juce::Justification::centredLeft);
     addAndMakeVisible (currentLabel);
 
+    tonnetz::populateComboBox (
+        lengthCombo,
+        processorRef.getValueTreeState()
+            .getParameter (tonnetz::chordLengthParamId)
+            ->getAllValueStrings());
+
     lengthAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (
         processorRef.getValueTreeState(), tonnetz::chordLengthParamId, lengthCombo);
     lengthCombo.setColour (juce::ComboBox::backgroundColourId, juce::Colour (0xff2f2f2f));
@@ -105,6 +112,12 @@ TonnetzAudioProcessorEditor::TonnetzAudioProcessorEditor (TonnetzAudioProcessor&
     lengthCombo.setColour (juce::ComboBox::outlineColourId, juce::Colour (0xff6a6a6a));
     lengthCombo.setColour (juce::ComboBox::arrowColourId, juce::Colours::white);
     addAndMakeVisible (lengthCombo);
+
+    tonnetz::populateComboBox (
+        soundCombo,
+        processorRef.getValueTreeState()
+            .getParameter (tonnetz::previewSoundParamId)
+            ->getAllValueStrings());
 
     soundAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (
         processorRef.getValueTreeState(), tonnetz::previewSoundParamId, soundCombo);

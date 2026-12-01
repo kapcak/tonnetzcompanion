@@ -64,6 +64,7 @@ target_sources(TonnetzTests PRIVATE
     tests/TonnetzGridTests.cpp
     tests/PluginProcessorStateTests.cpp
     tests/StateTests.cpp
+    tests/UiHelpersTests.cpp
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/TonnetzGrid.cpp
