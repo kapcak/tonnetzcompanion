@@ -40,9 +40,13 @@ folder points at the build dir).
   read clips offline — accepted limitation.
 - Pure-logic modules (`ChordDetector`, `NeoRiemannian`, `MidiExport`) must stay
   free of JUCE UI/audio types (juce_core ok) and be covered by unit tests.
-- Lattice math (exact): `pc(u,v) = (7*u + 4*v) mod 12`; up-triangle at (u,v) =
-  major rooted at `pc(u,v)`; down-triangle at (u,v) = minor rooted at
-  `(pc(u,v)+4) mod 12`. NRT classification table lives in the plan.
+- Lattice math (exact): `pitchClass(u,v) = ((7*u + 3*v) mod 12 + 12) mod 12`
+  (each row down is a minor third). Up-triangle at (u,v) = nodes
+  `(u,v),(u+1,v),(u,v+1)` = **minor** triad rooted at `p = pitchClass(u,v)`
+  (`{p, p+7, p+3}`). Down-triangle at (u,v) = nodes
+  `(u+1,v),(u,v+1),(u+1,v+1)` = **major** triad rooted at `(p+3) mod 12`
+  (`{p+7, p+3, p+10}`). Rows: v=0 is C G D A; v=-1 is A E B F#; v=+1 is
+  D# A# F C. NRT classification table lives in the plan.
 - Cross-platform code only in shared modules (macOS/AU port is planned later).
   No Win32 API outside an explicitly named `*_Win32` file.
 

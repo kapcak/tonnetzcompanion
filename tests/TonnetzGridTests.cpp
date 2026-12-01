@@ -23,16 +23,17 @@ public:
 
     void runTest() override
     {
-        beginTest ("triangleAt selects major or minor cells");
-        checkTriangle (0.2, 0.2, 0, 0, Mode::Major);
-        checkTriangle (0.8, 0.8, 0, 0, Mode::Minor);
-        checkTriangle (1.2, 0.2, 1, 0, Mode::Major);
-        checkTriangle (0.2, 1.2, 0, 1, Mode::Major);
-        checkTriangle (0.8, 1.8, 0, 1, Mode::Minor);
+        // a + b < 1 is the up-triangle (minor); otherwise the down (major) one.
+        beginTest ("triangleAt selects minor up or major down cells");
+        checkTriangle (0.2, 0.2, 0, 0, Mode::Minor);
+        checkTriangle (0.8, 0.8, 0, 0, Mode::Major);
+        checkTriangle (1.2, 0.2, 1, 0, Mode::Minor);
+        checkTriangle (0.2, 1.2, 0, 1, Mode::Minor);
+        checkTriangle (0.8, 1.8, 0, 1, Mode::Major);
 
-        beginTest ("diagonal resolves to the minor triangle");
-        checkTriangle (0.5, 0.5, 0, 0, Mode::Minor);
-        checkTriangle (2.5, 3.5, 2, 3, Mode::Minor);
+        beginTest ("diagonal resolves to the down (major) triangle");
+        checkTriangle (0.5, 0.5, 0, 0, Mode::Major);
+        checkTriangle (2.5, 3.5, 2, 3, Mode::Major);
 
         beginTest ("latticeFromLocal inverts the node transform");
         const double cell = 64.0;

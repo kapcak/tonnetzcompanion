@@ -32,8 +32,8 @@ std::optional<Relation> relation (const Triangle& a, const Triangle& b);
 
 Triangle triangleAt (double uf, double vf);
 
-// Canonical lattice cell for a triad: an up-triangle on v = 0 for major,
-// a down-triangle on v = 0 for minor.
+// Canonical lattice cell for a triad on v = 0: an up-triangle for minor,
+// a down-triangle for major.
 Triangle triangleForTriad (int rootPc, Mode mode);
 
 std::pair<double, double> latticeFromLocal (double x, double y, double cell);

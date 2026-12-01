@@ -14,36 +14,41 @@ int wrap12 (int value)
 
 int pitchClass (int u, int v)
 {
-    return wrap12 (7 * u + 4 * v);
+    // Rows move by a minor third: v - 1 is -3 semitones from v.
+    return wrap12 (7 * u + 3 * v);
 }
 
 std::array<int, 3> trianglePitchClasses (const Triangle& t)
 {
     const int p = pitchClass (t.u, t.v);
 
-    if (t.mode == Mode::Major)
-        return { p, wrap12 (p + 7), wrap12 (p + 4) };
+    // Up-triangle (minor) nodes: (u,v), (u+1,v), (u,v+1) -> {p, p+7, p+3}.
+    if (t.mode == Mode::Minor)
+        return { p, wrap12 (p + 7), wrap12 (p + 3) };
 
-    return { wrap12 (p + 7), wrap12 (p + 4), wrap12 (p + 11) };
+    // Down-triangle (major) nodes: (u+1,v), (u,v+1), (u+1,v+1)
+    // -> {p+7, p+3, p+10}.
+    return { wrap12 (p + 7), wrap12 (p + 3), wrap12 (p + 10) };
 }
 
 int triangleRoot (const Triangle& t)
 {
     const int p = pitchClass (t.u, t.v);
 
-    return t.mode == Mode::Major ? p : wrap12 (p + 4);
+    return t.mode == Mode::Major ? wrap12 (p + 3) : p;
 }
 
 std::array<Triangle, 3> edgeNeighbors (const Triangle& t)
 {
+    // Physical adjacency is unchanged; up = minor, down = major.
     if (t.mode == Mode::Major)
         return { Triangle { t.u, t.v, Mode::Minor },
-                 Triangle { t.u - 1, t.v, Mode::Minor },
-                 Triangle { t.u, t.v - 1, Mode::Minor } };
+                 Triangle { t.u + 1, t.v, Mode::Minor },
+                 Triangle { t.u, t.v + 1, Mode::Minor } };
 
     return { Triangle { t.u, t.v, Mode::Major },
-             Triangle { t.u + 1, t.v, Mode::Major },
-             Triangle { t.u, t.v + 1, Mode::Major } };
+             Triangle { t.u - 1, t.v, Mode::Major },
+             Triangle { t.u, t.v - 1, Mode::Major } };
 }
 
 std::optional<Relation> relation (const Triangle& a, const Triangle& b)
@@ -76,8 +81,9 @@ Triangle triangleAt (double uf, double vf)
     const double a = uf - fu;
     const double b = vf - fv;
 
-    // The diagonal (a + b == 1) belongs to the down triangle.
-    const auto mode = a + b < 1.0 ? Mode::Major : Mode::Minor;
+    // a + b < 1 is the up-triangle (minor); the diagonal belongs to the
+    // down-triangle (major).
+    const auto mode = a + b < 1.0 ? Mode::Minor : Mode::Major;
 
     return { static_cast<int> (fu), static_cast<int> (fv), mode };
 }
@@ -85,11 +91,12 @@ Triangle triangleAt (double uf, double vf)
 Triangle triangleForTriad (int rootPc, Mode mode)
 {
     // 7 is its own inverse mod 12, so the u whose node is pitch class p is 7*p.
-    if (mode == Mode::Major)
-        return { wrap12 (7 * rootPc), 0, Mode::Major };
+    // Minor (up) roots at its base node: p == rootPc.
+    if (mode == Mode::Minor)
+        return { wrap12 (7 * rootPc), 0, Mode::Minor };
 
-    // A down-triangle roots four semitones above its base node.
-    return { wrap12 (7 * wrap12 (rootPc + 8)), 0, Mode::Minor };
+    // Major (down) roots three semitones above its base node: p == rootPc - 3.
+    return { wrap12 (7 * wrap12 (rootPc - 3)), 0, Mode::Major };
 }
 
 std::pair<double, double> latticeFromLocal (double x, double y, double cell)
