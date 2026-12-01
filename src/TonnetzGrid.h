@@ -8,6 +8,7 @@
 #include "NeoRiemannian.h"
 
 juce::String chordName (const tonnetz::Triangle& triangle);
+juce::String chordShortName (const tonnetz::Triangle& triangle);
 
 class TonnetzGrid : public juce::Component
 {
@@ -23,6 +24,8 @@ public:
     std::function<void (const tonnetz::Triangle&)> onSelectionChanged;
 
     void setCurrent (std::optional<tonnetz::Triangle> triangle);
+
+    std::optional<tonnetz::Triangle> getSelected() const { return selected; }
 
 private:
     double cellSize() const;

@@ -36,6 +36,12 @@ juce::String chordName (const tonnetz::Triangle& triangle)
            + (triangle.mode == tonnetz::Mode::Major ? " major" : " minor");
 }
 
+juce::String chordShortName (const tonnetz::Triangle& triangle)
+{
+    return juce::String (noteNames[tonnetz::triangleRoot (triangle)])
+           + (triangle.mode == tonnetz::Mode::Major ? "maj" : "min");
+}
+
 TonnetzGrid::TonnetzGrid()
 {
     setOpaque (false);

@@ -46,6 +46,12 @@ std::vector<std::uint8_t> encodeVarint (int value)
     return bytes;
 }
 
+std::array<int, 3> chordPitches (const Triangle& triangle)
+{
+    const int root = 48 + triangleRoot (triangle);
+    return { root, root + (triangle.mode == Mode::Major ? 4 : 3), root + 7 };
+}
+
 std::vector<std::uint8_t> buildChordSmf (const std::array<int, 3>& pitches,
                                          double beats,
                                          int velocity,
@@ -91,5 +97,10 @@ std::vector<std::uint8_t> buildChordSmf (const std::array<int, 3>& pitches,
     out.insert (out.end(), track.begin(), track.end());
 
     return out;
+}
+
+bool writeChordSmfFile (const juce::File& file, const std::vector<std::uint8_t>& bytes)
+{
+    return file.replaceWithData (bytes.data(), bytes.size());
 }
 }

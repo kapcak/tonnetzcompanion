@@ -21,6 +21,7 @@ add_library(tonnetz_core STATIC
 
 target_include_directories(tonnetz_core PUBLIC src)
 target_compile_features(tonnetz_core PUBLIC cxx_std_17)
+target_link_libraries(tonnetz_core PUBLIC juce::juce_core)
 
 juce_add_plugin(TonnetzPlugin
     PRODUCT_NAME "Tonnetz Companion"
