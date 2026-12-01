@@ -36,10 +36,16 @@ void TonnetzAudioProcessor::setViewState (const juce::var& state)
     viewState = state;
 }
 
-void TonnetzAudioProcessor::prepareToPlay (double, int)
+void TonnetzAudioProcessor::prepareToPlay (double sampleRate, int)
 {
     detector.reset();
+    previewSynth.prepare (sampleRate);
     packedTriad.store (0, std::memory_order_relaxed);
+}
+
+void TonnetzAudioProcessor::triggerPreview (std::array<int, 3> midiNotes)
+{
+    previewSynth.trigger (midiNotes);
 }
 
 void TonnetzAudioProcessor::releaseResources()
@@ -57,6 +63,7 @@ void TonnetzAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
 {
     juce::ScopedNoDenormals noDenormals;
     buffer.clear();
+    previewSynth.render (buffer);
 
     for (const auto metadata : midiMessages)
     {

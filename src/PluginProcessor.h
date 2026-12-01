@@ -1,11 +1,13 @@
 #pragma once
 
+#include <array>
 #include <atomic>
 #include <cstdint>
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include "ChordDetector.h"
+#include "PreviewSynth.h"
 
 namespace tonnetz
 {
@@ -50,10 +52,13 @@ public:
     juce::var getViewState();
     void setViewState (const juce::var& state);
 
+    void triggerPreview (std::array<int, 3> midiNotes);
+
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
     tonnetz::ChordDetector detector;
+    tonnetz::PreviewSynth previewSynth;
     std::atomic<std::uint16_t> packedTriad { 0 };
 
     juce::AudioProcessorValueTreeState apvts;

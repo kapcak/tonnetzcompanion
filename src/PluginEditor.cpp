@@ -118,6 +118,7 @@ TonnetzAudioProcessorEditor::TonnetzAudioProcessorEditor (TonnetzAudioProcessor&
     grid.onSelectionChanged = [this] (const tonnetz::Triangle& triangle)
     {
         selectedLabel.setText ("Selected: " + chordName (triangle), juce::dontSendNotification);
+        processorRef.triggerPreview (tonnetz::chordPitches (triangle));
         updateExportControls();
     };
     grid.onViewChanged = [this] { processorRef.setViewState (grid.getViewState()); };
