@@ -57,6 +57,17 @@ folder points at the build dir).
   `(u+1,v),(u,v+1),(u+1,v+1)` = **major** triad rooted at `(p+3) mod 12`
   (`{p+7, p+3, p+10}`). Rows: v=0 is C G D A; v=-1 is A E B F#; v=+1 is
   D# A# F C. NRT classification table lives in the plan.
+- Progression trackers (`Progression` in `src/Progression.h`) are editor-only,
+  never persisted: LIVE fed by live-MIDI triad transitions (a step on appearing
+  after inactive or changing triad), MANUAL fed by every triangle click (click
+  still selects + previews). Caps: 16 chords, 32 transform tokens; transforms are
+  derived from the chord sequence (recompute after undo), never stored. Undo is
+  MANUAL-only; reset clears sequence + trail without touching detector state.
+- Trail occurrence placement (`placeStep`): adjacent steps use the filtered
+  `edgeNeighbors` candidate with smallest `(v,u)`; jumps take the nearest visible
+  occurrence, falling back to `triangleForTriad` (flagged as a jump). Trail
+  colours/widths live in `UiTheme.h` (`trailMidi`, `trailManual`, `trailArrow*`,
+  `jumpDash*`) and never replace the current-chord highlight or selection stroke.
 - Cross-platform code only in shared modules (macOS/AU port is planned later).
   No Win32 API outside an explicitly named `*_Win32` file.
 

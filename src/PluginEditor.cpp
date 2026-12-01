@@ -18,6 +18,123 @@ juce::String beatsTag (double beats)
 }
 
 const char* const groupLabels[] = { "LENGTH", "SOUND", "EXPORT", "FILE" };
+
+const char* const progressionNoteNames[] = { "C", "C#", "D", "D#", "E", "F",
+                                             "F#", "G", "G#", "A", "A#", "B" };
+
+juce::String triadLabel (const tonnetz::Triad& triad)
+{
+    return juce::String (progressionNoteNames[triad.rootPc])
+           + (triad.mode == tonnetz::Mode::Major ? "" : "m");
+}
+
+juce::String relationText (tonnetz::Relation relation)
+{
+    switch (relation)
+    {
+        case tonnetz::Relation::P: return "P";
+        case tonnetz::Relation::L: return "L";
+        case tonnetz::Relation::R: return "R";
+    }
+
+    return "?";
+}
+}
+
+void HistoryField::setEntries (std::vector<Entry> newEntries, juce::String newSeparator, int newCap)
+{
+    entries = std::move (newEntries);
+    separator = std::move (newSeparator);
+    cap = newCap;
+    repaint();
+}
+
+void HistoryField::paint (juce::Graphics& g)
+{
+    const auto bounds = getLocalBounds().toFloat().reduced (0.5f);
+
+    g.setColour (tonnetz::theme::surface);
+    g.fillRoundedRectangle (bounds, 10.0f);
+    g.setColour (tonnetz::theme::hairline);
+    g.drawRoundedRectangle (bounds, 10.0f, 1.0f);
+
+    const auto content = getLocalBounds().toFloat().reduced (10.0f, 5.0f);
+    const auto font = tonnetz::theme::fontFor (tonnetz::theme::Weight::Medium, 10.5f);
+
+    const auto counter = juce::String (static_cast<int> (entries.size())) + "/"
+                         + juce::String (cap);
+    const auto counterWidth = tonnetz::theme::trackedWidth (counter, font, 0.3f) + 6.0f;
+    const auto valuesArea = content.withTrimmedRight (counterWidth);
+
+    tonnetz::theme::drawTracked (g, counter, font, tonnetz::theme::faint, 0.3f,
+                                 content.withLeft (content.getRight() - counterWidth),
+                                 juce::Justification::centredRight);
+
+    if (entries.empty() || valuesArea.getWidth() <= 0.0f)
+        return;
+
+    const float chipPadding = 5.0f;
+    const float chipHeight = 20.0f;
+    const float separatorWidth = 10.0f;
+
+    std::vector<float> widths;
+    widths.reserve (entries.size());
+
+    for (const auto& entry : entries)
+        widths.push_back (tonnetz::theme::trackedWidth (entry.label, font, 0.3f)
+                          + chipPadding * 2.0f);
+
+    float total = 0.0f;
+
+    for (std::size_t i = 0; i < widths.size(); ++i)
+    {
+        total += widths[i];
+
+        if (i + 1 < widths.size())
+            total += separatorWidth;
+    }
+
+    const bool clipped = total > valuesArea.getWidth();
+    float x = valuesArea.getRight() - total;
+    const auto centreY = valuesArea.getCentreY();
+
+    g.saveState();
+    g.reduceClipRegion (valuesArea.toNearestInt());
+
+    for (std::size_t i = 0; i < entries.size(); ++i)
+    {
+        const juce::Rectangle<float> chip { x, centreY - chipHeight * 0.5f,
+                                            widths[i], chipHeight };
+
+        g.setColour (tonnetz::theme::hover);
+        g.fillRoundedRectangle (chip, 6.0f);
+        tonnetz::theme::drawTracked (g, entries[i].label, font,
+                                     entries[i].accent ? tonnetz::theme::accent
+                                                       : tonnetz::theme::text,
+                                     0.3f, chip, juce::Justification::centred);
+
+        x += widths[i];
+
+        if (i + 1 < entries.size())
+        {
+            tonnetz::theme::drawTracked (g, separator, font, tonnetz::theme::faint, 0.0f,
+                                         { x, centreY - 8.0f, separatorWidth, 16.0f },
+                                         juce::Justification::centred);
+            x += separatorWidth;
+        }
+    }
+
+    if (clipped)
+    {
+        const auto fadeRight = valuesArea.getX() + 24.0f;
+        juce::ColourGradient fade (tonnetz::theme::surface, valuesArea.getX(), 0.0f,
+                                   tonnetz::theme::surface.withAlpha (0.0f), fadeRight, 0.0f,
+                                   false);
+        g.setGradientFill (fade);
+        g.fillRect (valuesArea.withWidth (24.0f));
+    }
+
+    g.restoreState();
 }
 
 TonnetzLookAndFeel::TonnetzLookAndFeel()
@@ -226,9 +343,9 @@ TonnetzAudioProcessorEditor::TonnetzAudioProcessorEditor (TonnetzAudioProcessor&
     : AudioProcessorEditor (&p), processorRef (p)
 {
     setName ("Tonnetz Companion");
-    setSize (900, 600);
+    setSize (900, 700);
     setResizable (true, true);
-    setResizeLimits (600, 400, 1600, 1000);
+    setResizeLimits (700, 520, 1600, 1000);
 
     setLookAndFeel (&lookAndFeel);
 
@@ -268,14 +385,48 @@ TonnetzAudioProcessorEditor::TonnetzAudioProcessorEditor (TonnetzAudioProcessor&
     saveButton.onClick = [this] { saveChord(); };
     addAndMakeVisible (saveButton);
 
+    for (auto* field : { &liveChordsField, &liveTransformsField,
+                         &manualChordsField, &manualTransformsField })
+        addAndMakeVisible (field);
+
+    liveResetButton.setButtonText ("RESET\nall");
+    liveResetButton.onClick = [this]
+    {
+        liveProgression.reset();
+        refreshProgressionUi();
+    };
+    addAndMakeVisible (liveResetButton);
+
+    manualUndoButton.setButtonText ("UNDO\nlast");
+    manualUndoButton.onClick = [this]
+    {
+        manualProgression.undo();
+        refreshProgressionUi();
+    };
+    addAndMakeVisible (manualUndoButton);
+
+    manualResetButton.setButtonText ("RESET\nall");
+    manualResetButton.onClick = [this]
+    {
+        manualProgression.reset();
+        refreshProgressionUi();
+    };
+    addAndMakeVisible (manualResetButton);
+
     grid.onSelectionChanged = [this] (const tonnetz::Triangle& triangle)
     {
         selectedText = chordName (triangle);
         processorRef.triggerPreview (tonnetz::chordPitches (triangle));
+        manualProgression.push ({ tonnetz::triangleRoot (triangle), triangle.mode });
+        refreshProgressionUi();
         updateExportControls();
         repaint (statusArea);
     };
-    grid.onViewChanged = [this] { processorRef.setViewState (grid.getViewState()); };
+    grid.onViewChanged = [this]
+    {
+        processorRef.setViewState (grid.getViewState());
+        refreshProgressionUi();
+    };
     addAndMakeVisible (grid);
 
     grid.setViewState (processorRef.getViewState());
@@ -284,6 +435,7 @@ TonnetzAudioProcessorEditor::TonnetzAudioProcessorEditor (TonnetzAudioProcessor&
         selectedText = chordName (*selected);
 
     updateExportControls();
+    refreshProgressionUi();
 
     startTimerHz (30);
 }
@@ -320,12 +472,25 @@ void TonnetzAudioProcessorEditor::timerCallback()
     if (state.active)
     {
         const auto triangle = tonnetz::triangleForTriad (state.rootPc, state.mode);
+        const tonnetz::Triad triad { state.rootPc, state.mode };
+        const bool sameAsLast = lastLiveTriad.has_value()
+                                && lastLiveTriad->rootPc == triad.rootPc
+                                && lastLiveTriad->mode == triad.mode;
+
+        if (! sameAsLast)
+        {
+            liveProgression.push (triad);
+            refreshProgressionUi();
+        }
+
+        lastLiveTriad = triad;
         currentTriangle = triangle;
         grid.setCurrent (triangle);
         currentText = chordName (triangle);
     }
     else
     {
+        lastLiveTriad = std::nullopt;
         currentTriangle = std::nullopt;
         grid.setCurrent (std::nullopt);
         currentText = {};
@@ -485,6 +650,98 @@ void TonnetzAudioProcessorEditor::paintStatus (juce::Graphics& g, juce::Rectangl
     }
 }
 
+std::vector<tonnetz::TrailStep> TonnetzAudioProcessorEditor::buildTrail (
+    const tonnetz::Progression& progression)
+{
+    const auto chords = progression.chords();
+    const auto visible = grid.visibleTriangles();
+
+    std::vector<tonnetz::TrailStep> steps;
+    steps.reserve (chords.size());
+    std::optional<tonnetz::Triangle> previous;
+
+    for (const auto& chord : chords)
+    {
+        const auto step = tonnetz::placeStep (previous, chord, visible);
+        steps.push_back (step);
+        previous = step.triangle;
+    }
+
+    return steps;
+}
+
+void TonnetzAudioProcessorEditor::updateProgressionControls()
+{
+    const bool canUndo = manualProgression.size() > 0;
+    manualUndoButton.setEnabled (canUndo);
+    manualUndoButton.setAlpha (canUndo ? 1.0f : 0.5f);
+}
+
+void TonnetzAudioProcessorEditor::refreshProgressionUi()
+{
+    auto chordEntries = [] (const std::vector<tonnetz::Triad>& chords)
+    {
+        std::vector<HistoryField::Entry> entries;
+        entries.reserve (chords.size());
+
+        for (const auto& chord : chords)
+            entries.push_back ({ triadLabel (chord), false });
+
+        return entries;
+    };
+
+    auto tokenEntries = [] (const std::vector<tonnetz::TransformToken>& tokens)
+    {
+        std::vector<HistoryField::Entry> entries;
+        entries.reserve (tokens.size());
+
+        for (const auto& token : tokens)
+        {
+            if (token.kind == tonnetz::TransformToken::Kind::Relation)
+                entries.push_back ({ relationText (token.relation), true });
+            else
+                entries.push_back ({ triadLabel (token.chord), false });
+        }
+
+        return entries;
+    };
+
+    liveChordsField.setEntries (chordEntries (liveProgression.chords()), juce::String::fromUTF8 ("\xe2\x80\xba"),
+                                static_cast<int> (tonnetz::progressionChordCap));
+    liveTransformsField.setEntries (tokenEntries (liveProgression.transformTokens()),
+                                    juce::String::fromUTF8 ("\xc2\xb7"),
+                                    static_cast<int> (tonnetz::progressionTransformCap));
+    manualChordsField.setEntries (chordEntries (manualProgression.chords()),
+                                  juce::String::fromUTF8 ("\xe2\x80\xba"),
+                                  static_cast<int> (tonnetz::progressionChordCap));
+    manualTransformsField.setEntries (tokenEntries (manualProgression.transformTokens()),
+                                      juce::String::fromUTF8 ("\xc2\xb7"),
+                                      static_cast<int> (tonnetz::progressionTransformCap));
+
+    grid.setTrails (buildTrail (liveProgression), buildTrail (manualProgression));
+    updateProgressionControls();
+}
+
+void TonnetzAudioProcessorEditor::paintProgressionRows (juce::Graphics& g) const
+{
+    const auto font = tonnetz::theme::fontFor (tonnetz::theme::Weight::SemiBold,
+                                                tonnetz::theme::microHeight);
+
+    for (const auto& row : trackerRows)
+    {
+        auto area = row.label.toFloat();
+        const auto dotCentre = juce::Point<float> (area.getX() + 3.0f, area.getCentreY());
+
+        g.setColour (row.colour);
+        g.fillEllipse (dotCentre.x - 3.0f, dotCentre.y - 3.0f, 6.0f, 6.0f);
+
+        tonnetz::theme::drawTracked (g, row.name, font, tonnetz::theme::faint,
+                                     tonnetz::theme::trackingMicro,
+                                     area.withTrimmedLeft (12.0f),
+                                     juce::Justification::centredLeft);
+    }
+}
+
 void TonnetzAudioProcessorEditor::paint (juce::Graphics& g)
 {
     g.fillAll (tonnetz::theme::bg);
@@ -524,6 +781,7 @@ void TonnetzAudioProcessorEditor::paint (juce::Graphics& g)
     }
 
     paintStatus (g, statusArea);
+    paintProgressionRows (g);
 
     const auto labelFont = tonnetz::theme::fontFor (tonnetz::theme::Weight::SemiBold,
                                                      tonnetz::theme::microHeight);
@@ -555,6 +813,65 @@ void TonnetzAudioProcessorEditor::resized()
                                                  + tonnetz::theme::valueHeight)
                              + tonnetz::theme::statusPadBottom;
     statusArea = area.removeFromTop (statusHeight);
+
+    const int progressionHeight = tonnetz::theme::progPadTop
+                                  + tonnetz::theme::progRowHeight * 2
+                                  + tonnetz::theme::progRowGap
+                                  + tonnetz::theme::progPadBottom;
+    area.removeFromTop (progressionHeight);
+
+    trackerRows.clear();
+
+    auto layoutTrackerRow = [this] (int y, HistoryField& chordsField,
+                                    HistoryField& transformsField,
+                                    juce::TextButton* undoButton,
+                                    juce::TextButton& resetButton,
+                                    juce::Colour colour, const juce::String& name)
+    {
+        const int left = tonnetz::theme::sidePadding;
+        const int right = getWidth() - tonnetz::theme::sidePadding;
+
+        TrackerRow row;
+        row.label = { left, y, tonnetz::theme::progLabelWidth, tonnetz::theme::progRowHeight };
+        row.colour = colour;
+        row.name = name;
+        trackerRows.push_back (row);
+
+        int x = left + tonnetz::theme::progLabelWidth + tonnetz::theme::progGap;
+        const int buttonsWidth = tonnetz::theme::progButtonWidth
+                                 + (undoButton != nullptr
+                                        ? tonnetz::theme::progGap + tonnetz::theme::progButtonWidth
+                                        : 0);
+        const int fieldsRight = right - buttonsWidth - tonnetz::theme::progGap;
+        const int fieldsWidth = juce::jmax (0, fieldsRight - x);
+        const int chordsWidth = static_cast<int> (fieldsWidth * 0.42f);
+        const int transformsWidth = fieldsWidth - chordsWidth - tonnetz::theme::progGap;
+        const int fieldY = y + (tonnetz::theme::progRowHeight
+                                - tonnetz::theme::progFieldHeight) / 2;
+
+        chordsField.setBounds (x, fieldY, chordsWidth, tonnetz::theme::progFieldHeight);
+        x += chordsWidth + tonnetz::theme::progGap;
+        transformsField.setBounds (x, fieldY, transformsWidth, tonnetz::theme::progFieldHeight);
+
+        int buttonX = right - buttonsWidth;
+
+        if (undoButton != nullptr)
+        {
+            undoButton->setBounds (buttonX, fieldY, tonnetz::theme::progButtonWidth,
+                                   tonnetz::theme::progFieldHeight);
+            buttonX += tonnetz::theme::progButtonWidth + tonnetz::theme::progGap;
+        }
+
+        resetButton.setBounds (buttonX, fieldY, tonnetz::theme::progButtonWidth,
+                               tonnetz::theme::progFieldHeight);
+    };
+
+    const int firstRowY = statusArea.getBottom() + tonnetz::theme::progPadTop;
+    layoutTrackerRow (firstRowY, liveChordsField, liveTransformsField, nullptr,
+                      liveResetButton, tonnetz::theme::trailMidi, "LIVE");
+    layoutTrackerRow (firstRowY + tonnetz::theme::progRowHeight + tonnetz::theme::progRowGap,
+                      manualChordsField, manualTransformsField, &manualUndoButton,
+                      manualResetButton, tonnetz::theme::trailManual, "MANUAL");
 
     struct GroupSpec
     {
@@ -614,4 +931,6 @@ void TonnetzAudioProcessorEditor::resized()
                         + tonnetz::theme::controlHeight + tonnetz::theme::controlsPadBottom;
 
     grid.setBounds (area.withTop (gridTop));
+
+    refreshProgressionUi();
 }

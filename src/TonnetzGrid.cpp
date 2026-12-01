@@ -58,15 +58,64 @@ tonnetz::Triangle TonnetzGrid::triangleAtPixel (juce::Point<float> pixel) const
     return tonnetz::triangleAt (u, v);
 }
 
-void TonnetzGrid::paint (juce::Graphics& g)
+void TonnetzGrid::ensureCentred()
 {
     if (! centred && getWidth() > 0 && getHeight() > 0)
     {
         offset = { getWidth() * 0.5f, getHeight() * 0.5f };
         centred = true;
     }
+}
 
+TonnetzGrid::LatticeRange TonnetzGrid::visibleRange() const
+{
     const double cell = cellSize();
+    double minU = 1.0e9, maxU = -1.0e9, minV = 1.0e9, maxV = -1.0e9;
+
+    for (const auto x : { 0.0f, static_cast<float> (getWidth()) })
+    {
+        for (const auto y : { 0.0f, static_cast<float> (getHeight()) })
+        {
+            const auto [u, v] = tonnetz::latticeFromLocal (x - offset.x, y - offset.y, cell);
+            minU = std::min (minU, u);
+            maxU = std::max (maxU, u);
+            minV = std::min (minV, v);
+            maxV = std::max (maxV, v);
+        }
+    }
+
+    return { static_cast<int> (std::floor (minU)) - 2,
+             static_cast<int> (std::ceil (maxU)) + 2,
+             static_cast<int> (std::floor (minV)) - 2,
+             static_cast<int> (std::ceil (maxV)) + 2 };
+}
+
+std::vector<tonnetz::Triangle> TonnetzGrid::visibleTriangles()
+{
+    ensureCentred();
+
+    const auto range = visibleRange();
+    std::vector<tonnetz::Triangle> triangles;
+
+    for (int v = range.v0; v <= range.v1; ++v)
+        for (int u = range.u0; u <= range.u1; ++u)
+            for (const auto mode : { tonnetz::Mode::Major, tonnetz::Mode::Minor })
+                triangles.push_back ({ u, v, mode });
+
+    return triangles;
+}
+
+void TonnetzGrid::setTrails (std::vector<tonnetz::TrailStep> midiSteps,
+                             std::vector<tonnetz::TrailStep> manualSteps)
+{
+    midiTrail = std::move (midiSteps);
+    manualTrail = std::move (manualSteps);
+    repaint();
+}
+
+void TonnetzGrid::paint (juce::Graphics& g)
+{
+    ensureCentred();
 
     auto toPixel = [this] (double u, double v)
     {
@@ -115,24 +164,59 @@ void TonnetzGrid::paint (juce::Graphics& g)
                                    (p[0].y + p[1].y + p[2].y) / 3.0f);
     };
 
-    double minU = 1.0e9, maxU = -1.0e9, minV = 1.0e9, maxV = -1.0e9;
-
-    for (const auto x : { 0.0f, static_cast<float> (getWidth()) })
+    auto triangleNodes = [] (const tonnetz::Triangle& t)
     {
-        for (const auto y : { 0.0f, static_cast<float> (getHeight()) })
-        {
-            const auto [u, v] = tonnetz::latticeFromLocal (x - offset.x, y - offset.y, cell);
-            minU = std::min (minU, u);
-            maxU = std::max (maxU, u);
-            minV = std::min (minV, v);
-            maxV = std::max (maxV, v);
-        }
-    }
+        std::array<std::pair<int, int>, 3> nodes;
 
-    const int u0 = static_cast<int> (std::floor (minU)) - 2;
-    const int u1 = static_cast<int> (std::ceil (maxU)) + 2;
-    const int v0 = static_cast<int> (std::floor (minV)) - 2;
-    const int v1 = static_cast<int> (std::ceil (maxV)) + 2;
+        if (t.mode == tonnetz::Mode::Minor)
+            nodes = { { { t.u, t.v }, { t.u + 1, t.v }, { t.u, t.v + 1 } } };
+        else
+            nodes = { { { t.u + 1, t.v }, { t.u, t.v + 1 }, { t.u + 1, t.v + 1 } } };
+
+        return nodes;
+    };
+
+    auto sharedEdgeMidpoint = [&toPixel, &triangleNodes] (const tonnetz::Triangle& a,
+                                                         const tonnetz::Triangle& b)
+    {
+        const auto na = triangleNodes (a);
+        const auto nb = triangleNodes (b);
+        std::vector<juce::Point<float>> shared;
+
+        for (const auto& pa : na)
+            for (const auto& pb : nb)
+                if (pa == pb)
+                    shared.push_back (toPixel (pa.first, pa.second));
+
+        if (shared.size() != 2)
+            return std::optional<juce::Point<float>> {};
+
+        return std::optional<juce::Point<float>> { (shared[0] + shared[1]) * 0.5f };
+    };
+
+    auto drawArrowhead = [&g] (juce::Point<float> tip, juce::Point<float> direction,
+                                juce::Colour colour, float scale)
+    {
+        const float head = tonnetz::theme::trailArrowHead * scale;
+        const float halfWidth = head * 0.45f;
+        const auto base = tip - direction * head;
+        const juce::Point<float> perpendicular { -direction.y, direction.x };
+
+        juce::Path path;
+        path.startNewSubPath (tip);
+        path.lineTo (base + perpendicular * halfWidth);
+        path.lineTo (base - perpendicular * halfWidth);
+        path.closeSubPath();
+
+        g.setColour (colour);
+        g.fillPath (path);
+    };
+
+    const auto range = visibleRange();
+    const int u0 = range.u0;
+    const int u1 = range.u1;
+    const int v0 = range.v0;
+    const int v1 = range.v1;
 
     auto chordLabel = [] (const tonnetz::Triangle& triangle)
     {
@@ -163,6 +247,32 @@ void TonnetzGrid::paint (juce::Graphics& g)
     const auto nodeFont = tonnetz::theme::fontFor (tonnetz::theme::Weight::SemiBold, 10.5f * s);
     const auto relationFont = tonnetz::theme::fontFor (tonnetz::theme::Weight::Bold, 11.0f * s);
 
+    struct TrailFill
+    {
+        tonnetz::Triangle triangle;
+        juce::Colour colour;
+    };
+
+    std::vector<TrailFill> trailFills;
+
+    auto collectTrailFills = [&trailFills] (const std::vector<tonnetz::TrailStep>& steps,
+                                            juce::Colour colour)
+    {
+        std::vector<tonnetz::Triangle> seen;
+
+        for (const auto& step : steps)
+        {
+            if (std::find (seen.begin(), seen.end(), step.triangle) != seen.end())
+                continue;
+
+            seen.push_back (step.triangle);
+            trailFills.push_back ({ step.triangle, colour });
+        }
+    };
+
+    collectTrailFills (midiTrail, tonnetz::theme::trailMidi);
+    collectTrailFills (manualTrail, tonnetz::theme::trailManual);
+
     for (int v = v0; v <= v1; ++v)
     {
         for (int u = u0; u <= u1; ++u)
@@ -184,6 +294,17 @@ void TonnetzGrid::paint (juce::Graphics& g)
 
                 g.setColour (isMajor ? tonnetz::theme::majorStroke : tonnetz::theme::minorStroke);
                 g.strokePath (path, juce::PathStrokeType (std::max (1.0f, s)));
+
+                for (const auto& trail : trailFills)
+                {
+                    if (! (trail.triangle == triangle))
+                        continue;
+
+                    g.setColour (trail.colour.withAlpha (tonnetz::theme::trailFillAlpha));
+                    g.fillPath (path);
+                    g.setColour (trail.colour.withAlpha (tonnetz::theme::trailStrokeAlpha));
+                    g.strokePath (path, juce::PathStrokeType (tonnetz::theme::trailStrokeWidth * s));
+                }
 
                 // The lattice is periodic: highlight every occurrence of the
                 // current triad, not just the canonical cell.
@@ -222,6 +343,59 @@ void TonnetzGrid::paint (juce::Graphics& g)
             }
         }
     }
+
+    auto drawTrailArrows = [&] (const std::vector<tonnetz::TrailStep>& steps,
+                                juce::Colour colour)
+    {
+        for (std::size_t i = 1; i < steps.size(); ++i)
+        {
+            const auto& previous = steps[i - 1].triangle;
+            const auto& currentStep = steps[i].triangle;
+            const auto from = triangleCentroid (previous);
+            const auto to = triangleCentroid (currentStep);
+            const auto delta = to - from;
+            const auto length = delta.getDistanceFromOrigin();
+
+            if (length < 1.0f * s)
+                continue;
+
+            const auto direction = delta / length;
+
+            if (tonnetz::relation (previous, currentStep).has_value())
+            {
+                if (const auto midpoint = sharedEdgeMidpoint (previous, currentStep))
+                {
+                    const auto halfShaft = tonnetz::theme::trailArrowShaft * s * 0.5f;
+                    const auto start = *midpoint - direction * halfShaft;
+                    const auto end = *midpoint + direction * halfShaft;
+                    const auto arrowColour = colour.withAlpha (0.85f);
+
+                    g.setColour (arrowColour);
+                    g.drawLine ({ start, end }, tonnetz::theme::trailArrowStroke * s);
+                    drawArrowhead (end, direction, arrowColour, s);
+                }
+            }
+            else
+            {
+                juce::Path line;
+                line.startNewSubPath (from);
+                line.lineTo (to);
+
+                juce::Path dashed;
+                const float dashes[] = { tonnetz::theme::jumpDashOn * s,
+                                         tonnetz::theme::jumpDashOff * s };
+                juce::PathStrokeType (tonnetz::theme::trailArrowStroke * s)
+                    .createDashedStroke (dashed, line, dashes, 2);
+
+                g.setColour (colour.withAlpha (tonnetz::theme::jumpDashAlpha));
+                g.strokePath (dashed, juce::PathStrokeType (tonnetz::theme::trailArrowStroke * s));
+                drawArrowhead (to, direction, colour.withAlpha (0.85f), s);
+            }
+        }
+    };
+
+    drawTrailArrows (midiTrail, tonnetz::theme::trailMidi);
+    drawTrailArrows (manualTrail, tonnetz::theme::trailManual);
 
     if (hasCurrent)
     {

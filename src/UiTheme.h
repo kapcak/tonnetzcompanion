@@ -40,6 +40,19 @@ namespace tonnetz::theme
     inline const juce::Colour nodeFill       { 0xff16171b };
     inline const juce::Colour nodeStroke     { 0xff2b2e34 };
 
+    // Progression trails: low-alpha fills under the current-chord highlight.
+    inline const juce::Colour trailMidi      { 0xff7d8bff };
+    inline const juce::Colour trailManual    { 0xff57c7b8 };
+    inline constexpr float trailFillAlpha    = 0.12f;
+    inline constexpr float trailStrokeAlpha  = 0.55f;
+    inline constexpr float trailStrokeWidth  = 1.2f;
+    inline constexpr float trailArrowHead    = 8.0f;
+    inline constexpr float trailArrowShaft   = 14.0f;
+    inline constexpr float trailArrowStroke  = 1.8f;
+    inline constexpr float jumpDashOn        = 4.0f;
+    inline constexpr float jumpDashOff       = 4.0f;
+    inline constexpr float jumpDashAlpha     = 0.7f;
+
     // White 5.5% state layer (Material hover overlay).
     inline const juce::Colour stateLayer     { 0x0effffff };
 
@@ -64,6 +77,16 @@ namespace tonnetz::theme
     inline constexpr float trackingMicro  = 1.8f;
     inline constexpr float trackingValue  = 0.6f;
     inline constexpr float trackingWordmark = 3.5f;
+
+    // Progression history rows (below the status block).
+    inline constexpr int   progRowHeight   = 44;
+    inline constexpr int   progRowGap      = 8;
+    inline constexpr int   progPadTop      = 10;
+    inline constexpr int   progPadBottom   = 6;
+    inline constexpr int   progLabelWidth  = 76;
+    inline constexpr int   progFieldHeight = 36;
+    inline constexpr int   progButtonWidth = 64;
+    inline constexpr int   progGap         = 8;
 
     //==============================================================================
     enum class Weight { Regular, Medium, SemiBold, Bold };

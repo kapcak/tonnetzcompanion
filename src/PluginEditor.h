@@ -8,6 +8,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "PluginProcessor.h"
+#include "Progression.h"
 #include "TonnetzGrid.h"
 
 class TonnetzLookAndFeel : public juce::LookAndFeel_V4
@@ -68,6 +69,25 @@ private:
     bool dragStarted = false;
 };
 
+class HistoryField : public juce::Component
+{
+public:
+    struct Entry
+    {
+        juce::String label;
+        bool accent = false;
+    };
+
+    void setEntries (std::vector<Entry> newEntries, juce::String newSeparator, int newCap);
+
+    void paint (juce::Graphics&) override;
+
+private:
+    std::vector<Entry> entries;
+    juce::String separator;
+    int cap = 0;
+};
+
 class TonnetzAudioProcessorEditor : public juce::AudioProcessorEditor,
                                     private juce::Timer,
                                     public juce::DragAndDropContainer
@@ -105,6 +125,10 @@ private:
     int lengthChoiceIndex() const;
     double chordLengthBeats() const;
     void paintStatus (juce::Graphics&, juce::Rectangle<int> area) const;
+    void paintProgressionRows (juce::Graphics&) const;
+    std::vector<tonnetz::TrailStep> buildTrail (const tonnetz::Progression&);
+    void refreshProgressionUi();
+    void updateProgressionControls();
 
     TonnetzAudioProcessor& processorRef;
 
@@ -121,7 +145,27 @@ private:
     ExportDragHandle dragHandle;
     juce::TextButton saveButton;
 
+    struct TrackerRow
+    {
+        juce::Rectangle<int> label;
+        juce::Colour colour;
+        juce::String name;
+    };
+
+    HistoryField liveChordsField;
+    HistoryField liveTransformsField;
+    HistoryField manualChordsField;
+    HistoryField manualTransformsField;
+    juce::TextButton liveResetButton;
+    juce::TextButton manualUndoButton;
+    juce::TextButton manualResetButton;
+
+    tonnetz::Progression liveProgression;
+    tonnetz::Progression manualProgression;
+    std::optional<tonnetz::Triad> lastLiveTriad;
+
     std::vector<GroupLayout> groupLayouts;
+    std::vector<TrackerRow> trackerRows;
     juce::Rectangle<int> statusArea;
 
     std::unique_ptr<juce::FileChooser> fileChooser;

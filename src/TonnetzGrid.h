@@ -4,8 +4,10 @@
 
 #include <functional>
 #include <optional>
+#include <vector>
 
 #include "NeoRiemannian.h"
+#include "Progression.h"
 
 juce::String chordName (const tonnetz::Triangle& triangle);
 juce::String chordShortName (const tonnetz::Triangle& triangle);
@@ -27,6 +29,11 @@ public:
     std::function<void()> onViewChanged;
 
     void setCurrent (std::optional<tonnetz::Triangle> triangle);
+    void setTrails (std::vector<tonnetz::TrailStep> midiSteps,
+                    std::vector<tonnetz::TrailStep> manualSteps);
+
+    // Occurrences currently covered by the viewport (both modes per cell).
+    std::vector<tonnetz::Triangle> visibleTriangles();
 
     std::optional<tonnetz::Triangle> getSelected() const { return selected; }
 
@@ -34,9 +41,19 @@ public:
     void setViewState (const juce::var& state);
 
 private:
+    struct LatticeRange
+    {
+        int u0;
+        int u1;
+        int v0;
+        int v1;
+    };
+
     double cellSize() const;
     juce::Point<float> latticeToLocal (double u, double v) const;
     tonnetz::Triangle triangleAtPixel (juce::Point<float>) const;
+    void ensureCentred();
+    LatticeRange visibleRange() const;
     void select (const tonnetz::Triangle&);
     void selectSilently (const tonnetz::Triangle&);
 
@@ -47,6 +64,9 @@ private:
     std::optional<tonnetz::Triangle> current;
     std::optional<tonnetz::Triangle> selected;
     std::optional<tonnetz::Triangle> hovered;
+
+    std::vector<tonnetz::TrailStep> midiTrail;
+    std::vector<tonnetz::TrailStep> manualTrail;
 
     juce::Point<float> mouseDownPos;
     juce::Point<float> offsetAtMouseDown;
