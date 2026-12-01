@@ -125,8 +125,7 @@ private:
     int lengthChoiceIndex() const;
     double chordLengthBeats() const;
     void paintStatus (juce::Graphics&, juce::Rectangle<int> area) const;
-    void paintProgressionRows (juce::Graphics&) const;
-    std::vector<tonnetz::TrailStep> buildTrail (const tonnetz::Progression&);
+    std::vector<tonnetz::TrailStep> buildTrail();
     void refreshProgressionUi();
     void updateProgressionControls();
 
@@ -145,28 +144,17 @@ private:
     ExportDragHandle dragHandle;
     juce::TextButton saveButton;
 
-    struct TrackerRow
-    {
-        juce::Rectangle<int> label;
-        juce::Colour colour;
-        juce::String name;
-    };
+    HistoryField chordsField;
+    HistoryField transformsField;
+    juce::TextButton undoButton;
+    juce::TextButton resetButton;
 
-    HistoryField liveChordsField;
-    HistoryField liveTransformsField;
-    HistoryField manualChordsField;
-    HistoryField manualTransformsField;
-    juce::TextButton liveResetButton;
-    juce::TextButton manualUndoButton;
-    juce::TextButton manualResetButton;
-
-    tonnetz::Progression liveProgression;
-    tonnetz::Progression manualProgression;
+    tonnetz::Progression progression;
     std::optional<tonnetz::Triad> lastLiveTriad;
 
     std::vector<GroupLayout> groupLayouts;
-    std::vector<TrackerRow> trackerRows;
     juce::Rectangle<int> statusArea;
+    juce::Rectangle<int> progressionLabelArea;
 
     std::unique_ptr<juce::FileChooser> fileChooser;
 

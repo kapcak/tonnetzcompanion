@@ -105,12 +105,56 @@ std::vector<tonnetz::Triangle> TonnetzGrid::visibleTriangles()
     return triangles;
 }
 
-void TonnetzGrid::setTrails (std::vector<tonnetz::TrailStep> midiSteps,
-                             std::vector<tonnetz::TrailStep> manualSteps)
+void TonnetzGrid::setTrails (std::vector<tonnetz::TrailStep> steps)
 {
-    midiTrail = std::move (midiSteps);
-    manualTrail = std::move (manualSteps);
+    trail = std::move (steps);
     repaint();
+}
+
+void TonnetzGrid::centerOn (const tonnetz::Triangle& triangle)
+{
+    ensureCentred();
+
+    if (getWidth() <= 0 || getHeight() <= 0)
+        return;
+
+    const auto [localX, localY] = tonnetz::triangleCentroidLocal (triangle);
+    const auto cell = static_cast<float> (cellSize());
+    const juce::Point<float> centroid { static_cast<float> (localX) * cell,
+                                        static_cast<float> (localY) * cell };
+    const auto centre = juce::Point<float> (getWidth() * 0.5f, getHeight() * 0.5f);
+
+    // Already comfortably framed: no need to re-tween (avoids holding-chord jitter).
+    const juce::Rectangle<float> central { centre.x - getWidth() * 0.25f,
+                                           centre.y - getHeight() * 0.25f,
+                                           getWidth() * 0.5f, getHeight() * 0.5f };
+
+    if (central.contains (centroid + offset))
+    {
+        panTarget.reset();
+        return;
+    }
+
+    panTarget = centre - centroid;
+}
+
+void TonnetzGrid::tickPan()
+{
+    if (! panTarget.has_value())
+        return;
+
+    offset = offset + (*panTarget - offset) * 0.35f;
+
+    if (offset.getDistanceFrom (*panTarget) < 0.5f)
+    {
+        offset = *panTarget;
+        panTarget.reset();
+    }
+
+    repaint();
+
+    if (onViewChanged)
+        onViewChanged();
 }
 
 void TonnetzGrid::paint (juce::Graphics& g)
@@ -270,8 +314,7 @@ void TonnetzGrid::paint (juce::Graphics& g)
         }
     };
 
-    collectTrailFills (midiTrail, tonnetz::theme::trailMidi);
-    collectTrailFills (manualTrail, tonnetz::theme::trailManual);
+    collectTrailFills (trail, tonnetz::theme::trailMidi);
 
     for (int v = v0; v <= v1; ++v)
     {
@@ -295,14 +338,14 @@ void TonnetzGrid::paint (juce::Graphics& g)
                 g.setColour (isMajor ? tonnetz::theme::majorStroke : tonnetz::theme::minorStroke);
                 g.strokePath (path, juce::PathStrokeType (std::max (1.0f, s)));
 
-                for (const auto& trail : trailFills)
+                for (const auto& trailFill : trailFills)
                 {
-                    if (! (trail.triangle == triangle))
+                    if (! (trailFill.triangle == triangle))
                         continue;
 
-                    g.setColour (trail.colour.withAlpha (tonnetz::theme::trailFillAlpha));
+                    g.setColour (trailFill.colour.withAlpha (tonnetz::theme::trailFillAlpha));
                     g.fillPath (path);
-                    g.setColour (trail.colour.withAlpha (tonnetz::theme::trailStrokeAlpha));
+                    g.setColour (trailFill.colour.withAlpha (tonnetz::theme::trailStrokeAlpha));
                     g.strokePath (path, juce::PathStrokeType (tonnetz::theme::trailStrokeWidth * s));
                 }
 
@@ -361,19 +404,16 @@ void TonnetzGrid::paint (juce::Graphics& g)
 
             const auto direction = delta / length;
 
-            if (tonnetz::relation (previous, currentStep).has_value())
+            if (const auto midpoint = sharedEdgeMidpoint (previous, currentStep))
             {
-                if (const auto midpoint = sharedEdgeMidpoint (previous, currentStep))
-                {
-                    const auto halfShaft = tonnetz::theme::trailArrowShaft * s * 0.5f;
-                    const auto start = *midpoint - direction * halfShaft;
-                    const auto end = *midpoint + direction * halfShaft;
-                    const auto arrowColour = colour.withAlpha (0.85f);
+                const auto halfShaft = tonnetz::theme::trailArrowShaft * s * 0.5f;
+                const auto start = *midpoint - direction * halfShaft;
+                const auto end = *midpoint + direction * halfShaft;
+                const auto arrowColour = colour.withAlpha (0.85f);
 
-                    g.setColour (arrowColour);
-                    g.drawLine ({ start, end }, tonnetz::theme::trailArrowStroke * s);
-                    drawArrowhead (end, direction, arrowColour, s);
-                }
+                g.setColour (arrowColour);
+                g.drawLine ({ start, end }, tonnetz::theme::trailArrowStroke * s);
+                drawArrowhead (end, direction, arrowColour, s);
             }
             else
             {
@@ -394,8 +434,7 @@ void TonnetzGrid::paint (juce::Graphics& g)
         }
     };
 
-    drawTrailArrows (midiTrail, tonnetz::theme::trailMidi);
-    drawTrailArrows (manualTrail, tonnetz::theme::trailManual);
+    drawTrailArrows (trail, tonnetz::theme::trailMidi);
 
     if (hasCurrent)
     {

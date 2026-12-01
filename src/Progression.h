@@ -12,7 +12,7 @@
 
 namespace tonnetz
 {
-inline constexpr std::size_t progressionChordCap = 16;
+inline constexpr std::size_t progressionChordCap = 32;
 inline constexpr std::size_t progressionTransformCap = 32;
 
 struct TransformToken
@@ -22,6 +22,14 @@ struct TransformToken
     Kind kind = Kind::Chord;
     Relation relation = Relation::P;
     Triad chord {};
+};
+
+// One progression entry. Manual clicks pin the exact clicked occurrence;
+// live steps leave it empty so the trail places them via placeStep.
+struct ProgressionStep
+{
+    Triad chord {};
+    std::optional<Triangle> pinned;
 };
 
 // A chord placed on a concrete lattice occurrence for trail rendering.
@@ -124,53 +132,68 @@ inline TrailStep placeStep (const std::optional<Triangle>& prevOccurrence,
 class Progression
 {
 public:
-    void push (const Triad& chord)
+    void push (const Triad& chord, std::optional<Triangle> pinned = std::nullopt)
     {
-        chords_.push_back (chord);
+        steps_.push_back ({ chord, pinned });
     }
 
     void undo()
     {
-        if (! chords_.empty())
-            chords_.pop_back();
+        if (! steps_.empty())
+            steps_.pop_back();
     }
 
     void reset()
     {
-        chords_.clear();
+        steps_.clear();
     }
 
     std::size_t size() const
     {
-        return chords_.size();
+        return steps_.size();
     }
 
-    // Newest chords, capped for the history field.
+    // Newest steps, capped for the history field and trail.
+    std::vector<ProgressionStep> steps() const
+    {
+        const std::size_t keep = std::min (steps_.size(), progressionChordCap);
+        return { steps_.end() - static_cast<std::ptrdiff_t> (keep), steps_.end() };
+    }
+
     std::vector<Triad> chords() const
     {
-        const std::size_t keep = std::min (chords_.size(), progressionChordCap);
-        return { chords_.end() - static_cast<std::ptrdiff_t> (keep), chords_.end() };
+        std::vector<Triad> chords;
+        const auto window = steps();
+        chords.reserve (window.size());
+
+        for (const auto& step : window)
+            chords.push_back (step.chord);
+
+        return chords;
     }
 
     // Derived from the chord sequence (never stored), capped for the field.
     std::vector<TransformToken> transformTokens() const
     {
         std::vector<TransformToken> tokens;
+        const auto window = steps();
 
-        if (chords_.empty())
+        if (window.empty())
             return tokens;
 
-        tokens.push_back ({ TransformToken::Kind::Chord, Relation::P, chords_.front() });
+        tokens.push_back ({ TransformToken::Kind::Chord, Relation::P, window.front().chord });
 
-        for (std::size_t i = 1; i < chords_.size(); ++i)
+        for (std::size_t i = 1; i < window.size(); ++i)
         {
-            const auto previous = triangleForTriad (chords_[i - 1].rootPc, chords_[i - 1].mode);
-            const auto current = triangleForTriad (chords_[i].rootPc, chords_[i].mode);
+            const auto previous = triangleForTriad (window[i - 1].chord.rootPc,
+                                                    window[i - 1].chord.mode);
+            const auto current = triangleForTriad (window[i].chord.rootPc,
+                                                   window[i].chord.mode);
 
             if (const auto rel = relation (previous, current))
-                tokens.push_back ({ TransformToken::Kind::Relation, *rel, chords_[i] });
+                tokens.push_back ({ TransformToken::Kind::Relation, *rel, window[i].chord });
             else
-                tokens.push_back ({ TransformToken::Kind::Chord, Relation::P, chords_[i] });
+                tokens.push_back ({ TransformToken::Kind::Chord, Relation::P, window[i].chord });
         }
 
         if (tokens.size() > progressionTransformCap)
@@ -182,6 +205,6 @@ public:
     }
 
 private:
-    std::vector<Triad> chords_;
+    std::vector<ProgressionStep> steps_;
 };
 }

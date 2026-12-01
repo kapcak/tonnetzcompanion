@@ -40,9 +40,8 @@ namespace tonnetz::theme
     inline const juce::Colour nodeFill       { 0xff16171b };
     inline const juce::Colour nodeStroke     { 0xff2b2e34 };
 
-    // Progression trails: low-alpha fills under the current-chord highlight.
+    // Progression trail: low-alpha fills under the current-chord highlight.
     inline const juce::Colour trailMidi      { 0xff7d8bff };
-    inline const juce::Colour trailManual    { 0xff57c7b8 };
     inline constexpr float trailFillAlpha    = 0.12f;
     inline constexpr float trailStrokeAlpha  = 0.55f;
     inline constexpr float trailStrokeWidth  = 1.2f;
@@ -80,7 +79,6 @@ namespace tonnetz::theme
 
     // Progression history rows (below the status block).
     inline constexpr int   progRowHeight   = 44;
-    inline constexpr int   progRowGap      = 8;
     inline constexpr int   progPadTop      = 10;
     inline constexpr int   progPadBottom   = 6;
     inline constexpr int   progLabelWidth  = 76;

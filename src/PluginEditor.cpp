@@ -385,39 +385,30 @@ TonnetzAudioProcessorEditor::TonnetzAudioProcessorEditor (TonnetzAudioProcessor&
     saveButton.onClick = [this] { saveChord(); };
     addAndMakeVisible (saveButton);
 
-    for (auto* field : { &liveChordsField, &liveTransformsField,
-                         &manualChordsField, &manualTransformsField })
-        addAndMakeVisible (field);
+    addAndMakeVisible (chordsField);
+    addAndMakeVisible (transformsField);
 
-    liveResetButton.setButtonText ("RESET\nall");
-    liveResetButton.onClick = [this]
+    undoButton.setButtonText (juce::String::fromUTF8 ("\xe2\x9f\xb2 UNDO"));
+    undoButton.onClick = [this]
     {
-        liveProgression.reset();
+        progression.undo();
         refreshProgressionUi();
     };
-    addAndMakeVisible (liveResetButton);
+    addAndMakeVisible (undoButton);
 
-    manualUndoButton.setButtonText ("UNDO\nlast");
-    manualUndoButton.onClick = [this]
+    resetButton.setButtonText (juce::String::fromUTF8 ("\xe2\x9c\x95 RESET"));
+    resetButton.onClick = [this]
     {
-        manualProgression.undo();
+        progression.reset();
         refreshProgressionUi();
     };
-    addAndMakeVisible (manualUndoButton);
-
-    manualResetButton.setButtonText ("RESET\nall");
-    manualResetButton.onClick = [this]
-    {
-        manualProgression.reset();
-        refreshProgressionUi();
-    };
-    addAndMakeVisible (manualResetButton);
+    addAndMakeVisible (resetButton);
 
     grid.onSelectionChanged = [this] (const tonnetz::Triangle& triangle)
     {
         selectedText = chordName (triangle);
         processorRef.triggerPreview (tonnetz::chordPitches (triangle));
-        manualProgression.push ({ tonnetz::triangleRoot (triangle), triangle.mode });
+        progression.push ({ tonnetz::triangleRoot (triangle), triangle.mode }, triangle);
         refreshProgressionUi();
         updateExportControls();
         repaint (statusArea);
@@ -462,6 +453,8 @@ double TonnetzAudioProcessorEditor::chordLengthBeats() const
 
 void TonnetzAudioProcessorEditor::timerCallback()
 {
+    grid.tickPan();
+
     const auto packed = processorRef.getPackedTriad();
     if (packed == lastPackedTriad)
         return;
@@ -479,8 +472,12 @@ void TonnetzAudioProcessorEditor::timerCallback()
 
         if (! sameAsLast)
         {
-            liveProgression.push (triad);
+            progression.push (triad);
             refreshProgressionUi();
+
+            const auto steps = buildTrail();
+            if (! steps.empty())
+                grid.centerOn (steps.back().triangle);
         }
 
         lastLiveTriad = triad;
@@ -650,21 +647,30 @@ void TonnetzAudioProcessorEditor::paintStatus (juce::Graphics& g, juce::Rectangl
     }
 }
 
-std::vector<tonnetz::TrailStep> TonnetzAudioProcessorEditor::buildTrail (
-    const tonnetz::Progression& progression)
+std::vector<tonnetz::TrailStep> TonnetzAudioProcessorEditor::buildTrail()
 {
-    const auto chords = progression.chords();
+    const auto window = progression.steps();
     const auto visible = grid.visibleTriangles();
 
     std::vector<tonnetz::TrailStep> steps;
-    steps.reserve (chords.size());
+    steps.reserve (window.size());
     std::optional<tonnetz::Triangle> previous;
 
-    for (const auto& chord : chords)
+    for (const auto& entry : window)
     {
-        const auto step = tonnetz::placeStep (previous, chord, visible);
-        steps.push_back (step);
-        previous = step.triangle;
+        if (entry.pinned.has_value())
+        {
+            const bool jump = previous.has_value()
+                              && ! tonnetz::relation (*previous, *entry.pinned).has_value();
+            steps.push_back ({ *entry.pinned, jump });
+            previous = *entry.pinned;
+        }
+        else
+        {
+            const auto step = tonnetz::placeStep (previous, entry.chord, visible);
+            steps.push_back (step);
+            previous = step.triangle;
+        }
     }
 
     return steps;
@@ -672,9 +678,9 @@ std::vector<tonnetz::TrailStep> TonnetzAudioProcessorEditor::buildTrail (
 
 void TonnetzAudioProcessorEditor::updateProgressionControls()
 {
-    const bool canUndo = manualProgression.size() > 0;
-    manualUndoButton.setEnabled (canUndo);
-    manualUndoButton.setAlpha (canUndo ? 1.0f : 0.5f);
+    const bool canUndo = progression.size() > 0;
+    undoButton.setEnabled (canUndo);
+    undoButton.setAlpha (canUndo ? 1.0f : 0.5f);
 }
 
 void TonnetzAudioProcessorEditor::refreshProgressionUi()
@@ -706,40 +712,15 @@ void TonnetzAudioProcessorEditor::refreshProgressionUi()
         return entries;
     };
 
-    liveChordsField.setEntries (chordEntries (liveProgression.chords()), juce::String::fromUTF8 ("\xe2\x80\xba"),
-                                static_cast<int> (tonnetz::progressionChordCap));
-    liveTransformsField.setEntries (tokenEntries (liveProgression.transformTokens()),
-                                    juce::String::fromUTF8 ("\xc2\xb7"),
-                                    static_cast<int> (tonnetz::progressionTransformCap));
-    manualChordsField.setEntries (chordEntries (manualProgression.chords()),
-                                  juce::String::fromUTF8 ("\xe2\x80\xba"),
-                                  static_cast<int> (tonnetz::progressionChordCap));
-    manualTransformsField.setEntries (tokenEntries (manualProgression.transformTokens()),
-                                      juce::String::fromUTF8 ("\xc2\xb7"),
-                                      static_cast<int> (tonnetz::progressionTransformCap));
+    chordsField.setEntries (chordEntries (progression.chords()),
+                            juce::String::fromUTF8 ("\xe2\x80\xba"),
+                            static_cast<int> (tonnetz::progressionChordCap));
+    transformsField.setEntries (tokenEntries (progression.transformTokens()),
+                                juce::String::fromUTF8 ("\xc2\xb7"),
+                                static_cast<int> (tonnetz::progressionTransformCap));
 
-    grid.setTrails (buildTrail (liveProgression), buildTrail (manualProgression));
+    grid.setTrails (buildTrail());
     updateProgressionControls();
-}
-
-void TonnetzAudioProcessorEditor::paintProgressionRows (juce::Graphics& g) const
-{
-    const auto font = tonnetz::theme::fontFor (tonnetz::theme::Weight::SemiBold,
-                                                tonnetz::theme::microHeight);
-
-    for (const auto& row : trackerRows)
-    {
-        auto area = row.label.toFloat();
-        const auto dotCentre = juce::Point<float> (area.getX() + 3.0f, area.getCentreY());
-
-        g.setColour (row.colour);
-        g.fillEllipse (dotCentre.x - 3.0f, dotCentre.y - 3.0f, 6.0f, 6.0f);
-
-        tonnetz::theme::drawTracked (g, row.name, font, tonnetz::theme::faint,
-                                     tonnetz::theme::trackingMicro,
-                                     area.withTrimmedLeft (12.0f),
-                                     juce::Justification::centredLeft);
-    }
 }
 
 void TonnetzAudioProcessorEditor::paint (juce::Graphics& g)
@@ -781,7 +762,12 @@ void TonnetzAudioProcessorEditor::paint (juce::Graphics& g)
     }
 
     paintStatus (g, statusArea);
-    paintProgressionRows (g);
+
+    tonnetz::theme::drawTracked (
+        g, "PROGRESSION",
+        tonnetz::theme::fontFor (tonnetz::theme::Weight::SemiBold, tonnetz::theme::microHeight),
+        tonnetz::theme::faint, tonnetz::theme::trackingMicro,
+        progressionLabelArea.toFloat(), juce::Justification::centredLeft);
 
     const auto labelFont = tonnetz::theme::fontFor (tonnetz::theme::Weight::SemiBold,
                                                      tonnetz::theme::microHeight);
@@ -815,63 +801,39 @@ void TonnetzAudioProcessorEditor::resized()
     statusArea = area.removeFromTop (statusHeight);
 
     const int progressionHeight = tonnetz::theme::progPadTop
-                                  + tonnetz::theme::progRowHeight * 2
-                                  + tonnetz::theme::progRowGap
+                                  + tonnetz::theme::progRowHeight
                                   + tonnetz::theme::progPadBottom;
     area.removeFromTop (progressionHeight);
 
-    trackerRows.clear();
-
-    auto layoutTrackerRow = [this] (int y, HistoryField& chordsField,
-                                    HistoryField& transformsField,
-                                    juce::TextButton* undoButton,
-                                    juce::TextButton& resetButton,
-                                    juce::Colour colour, const juce::String& name)
     {
         const int left = tonnetz::theme::sidePadding;
         const int right = getWidth() - tonnetz::theme::sidePadding;
+        const int rowY = statusArea.getBottom() + tonnetz::theme::progPadTop;
 
-        TrackerRow row;
-        row.label = { left, y, tonnetz::theme::progLabelWidth, tonnetz::theme::progRowHeight };
-        row.colour = colour;
-        row.name = name;
-        trackerRows.push_back (row);
+        progressionLabelArea = { left, rowY, tonnetz::theme::progLabelWidth,
+                                 tonnetz::theme::progRowHeight };
 
         int x = left + tonnetz::theme::progLabelWidth + tonnetz::theme::progGap;
-        const int buttonsWidth = tonnetz::theme::progButtonWidth
-                                 + (undoButton != nullptr
-                                        ? tonnetz::theme::progGap + tonnetz::theme::progButtonWidth
-                                        : 0);
+        const int buttonsWidth = tonnetz::theme::progButtonWidth * 2
+                                 + tonnetz::theme::progGap;
         const int fieldsRight = right - buttonsWidth - tonnetz::theme::progGap;
         const int fieldsWidth = juce::jmax (0, fieldsRight - x);
         const int chordsWidth = static_cast<int> (fieldsWidth * 0.42f);
         const int transformsWidth = fieldsWidth - chordsWidth - tonnetz::theme::progGap;
-        const int fieldY = y + (tonnetz::theme::progRowHeight
-                                - tonnetz::theme::progFieldHeight) / 2;
+        const int fieldY = rowY + (tonnetz::theme::progRowHeight
+                                   - tonnetz::theme::progFieldHeight) / 2;
 
         chordsField.setBounds (x, fieldY, chordsWidth, tonnetz::theme::progFieldHeight);
         x += chordsWidth + tonnetz::theme::progGap;
         transformsField.setBounds (x, fieldY, transformsWidth, tonnetz::theme::progFieldHeight);
 
         int buttonX = right - buttonsWidth;
-
-        if (undoButton != nullptr)
-        {
-            undoButton->setBounds (buttonX, fieldY, tonnetz::theme::progButtonWidth,
-                                   tonnetz::theme::progFieldHeight);
-            buttonX += tonnetz::theme::progButtonWidth + tonnetz::theme::progGap;
-        }
-
+        undoButton.setBounds (buttonX, fieldY, tonnetz::theme::progButtonWidth,
+                              tonnetz::theme::progFieldHeight);
+        buttonX += tonnetz::theme::progButtonWidth + tonnetz::theme::progGap;
         resetButton.setBounds (buttonX, fieldY, tonnetz::theme::progButtonWidth,
                                tonnetz::theme::progFieldHeight);
-    };
-
-    const int firstRowY = statusArea.getBottom() + tonnetz::theme::progPadTop;
-    layoutTrackerRow (firstRowY, liveChordsField, liveTransformsField, nullptr,
-                      liveResetButton, tonnetz::theme::trailMidi, "LIVE");
-    layoutTrackerRow (firstRowY + tonnetz::theme::progRowHeight + tonnetz::theme::progRowGap,
-                      manualChordsField, manualTransformsField, &manualUndoButton,
-                      manualResetButton, tonnetz::theme::trailManual, "MANUAL");
+    }
 
     struct GroupSpec
     {

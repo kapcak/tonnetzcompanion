@@ -29,11 +29,14 @@ public:
     std::function<void()> onViewChanged;
 
     void setCurrent (std::optional<tonnetz::Triangle> triangle);
-    void setTrails (std::vector<tonnetz::TrailStep> midiSteps,
-                    std::vector<tonnetz::TrailStep> manualSteps);
+    void setTrails (std::vector<tonnetz::TrailStep> steps);
 
     // Occurrences currently covered by the viewport (both modes per cell).
     std::vector<tonnetz::Triangle> visibleTriangles();
+
+    // Tween the viewport so the triangle centroid sits at the widget centre.
+    void centerOn (const tonnetz::Triangle& triangle);
+    void tickPan();
 
     std::optional<tonnetz::Triangle> getSelected() const { return selected; }
 
@@ -65,8 +68,8 @@ private:
     std::optional<tonnetz::Triangle> selected;
     std::optional<tonnetz::Triangle> hovered;
 
-    std::vector<tonnetz::TrailStep> midiTrail;
-    std::vector<tonnetz::TrailStep> manualTrail;
+    std::vector<tonnetz::TrailStep> trail;
+    std::optional<juce::Point<float>> panTarget;
 
     juce::Point<float> mouseDownPos;
     juce::Point<float> offsetAtMouseDown;

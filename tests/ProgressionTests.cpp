@@ -24,18 +24,18 @@ public:
 
     void runTest() override
     {
-        beginTest ("chords keep only the newest 16");
+        beginTest ("chords keep only the newest 32");
         {
             Progression progression;
 
-            for (int i = 0; i < 18; ++i)
+            for (int i = 0; i < 34; ++i)
                 progression.push ({ i % 12, i % 2 == 0 ? Mode::Major : Mode::Minor });
 
             const auto chords = progression.chords();
-            expectEquals (static_cast<int> (chords.size()), 16);
+            expectEquals (static_cast<int> (chords.size()), 32);
             expectEquals (chords.front().rootPc, 2);
             expect (chords.front().mode == Mode::Major);
-            expectEquals (chords.back().rootPc, 5);
+            expectEquals (chords.back().rootPc, 9);
             expect (chords.back().mode == Mode::Minor);
         }
 
