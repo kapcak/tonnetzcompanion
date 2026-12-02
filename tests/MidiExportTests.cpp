@@ -112,7 +112,7 @@ public:
         {
             const auto bytes = tonnetz::buildChordSmf ({ 60, 64, 67 }, 1.0);
             expect (std::string (reinterpret_cast<const char*> (bytes.data()), 4) == "MThd");
-            expectEquals (readBe32 (bytes, 4), std::uint32_t { 6 });
+            expectEquals (static_cast<int> (readBe32 (bytes, 4)), 6);
             expectEquals (readBe16 (bytes, 8), 0);  // format 0
             expectEquals (readBe16 (bytes, 10), 1); // one track
             expectEquals (readBe16 (bytes, 12), 96);
